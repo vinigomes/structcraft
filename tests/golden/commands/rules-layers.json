@@ -1,0 +1,58 @@
+{
+  "layers": [
+    "entrada",
+    "controle",
+    "aplicação",
+    "dados"
+  ],
+  "usingDefaults": false,
+  "violations": [
+    {
+      "from": "layers:src/modules/billing/service.ts",
+      "kinds": [
+        "import"
+      ],
+      "locations": [
+        {
+          "file": "layers:src/modules/billing/service.ts",
+          "line": 1
+        }
+      ],
+      "message": "módulos se comunicam só por contratos em shared",
+      "rule": "forbid:0",
+      "to": "layers:src/modules/order/service.ts"
+    },
+    {
+      "from": "layers:src/modules/order/dao.ts",
+      "kinds": [
+        "import"
+      ],
+      "layerFrom": "dados",
+      "layerTo": "controle",
+      "locations": [
+        {
+          "file": "layers:src/modules/order/dao.ts",
+          "line": 1
+        }
+      ],
+      "message": "Camada \"dados\" não pode depender da camada superior \"controle\"",
+      "rule": "layer:dados>controle",
+      "to": "layers:src/modules/order/controller.ts"
+    },
+    {
+      "from": "layers:src/shared/money.ts",
+      "kinds": [
+        "import"
+      ],
+      "locations": [
+        {
+          "file": "layers:src/shared/money.ts",
+          "line": 1
+        }
+      ],
+      "message": "shared não pode depender de módulos",
+      "rule": "forbid:1",
+      "to": "layers:src/modules/order/service.ts"
+    }
+  ]
+}

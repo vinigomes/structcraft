@@ -1,0 +1,129 @@
+{
+  "edges": [
+    {
+      "from": "aliases:src/index.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "aliases:src/index.ts",
+          "line": 1
+        }
+      ],
+      "to": "aliases:src/services/index.ts",
+      "weight": 1
+    },
+    {
+      "from": "aliases:src/services/index.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "aliases:src/services/index.ts",
+          "line": 2
+        }
+      ],
+      "to": "aliases:src/providers/logger.ts",
+      "weight": 1
+    },
+    {
+      "from": "aliases:src/services/index.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "aliases:src/services/index.ts",
+          "line": 1
+        }
+      ],
+      "to": "aliases:src/utils/format.ts",
+      "weight": 1
+    }
+  ],
+  "findings": [
+    {
+      "kind": "alias-mismatch",
+      "message": "Alias \"@legacy\" existe em compilerOptions.paths (tsconfig.json) mas não em _moduleAliases (package.json): compila, mas pode falhar em runtime",
+      "node": "aliases",
+      "severity": "warning"
+    },
+    {
+      "kind": "alias-mismatch",
+      "message": "Alias \"@providers\" existe em _moduleAliases (package.json) mas não em compilerOptions.paths (tsconfig.json): funciona em runtime, mas o TypeScript não resolve",
+      "node": "aliases",
+      "severity": "warning"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "@workspace",
+      "kind": "workspace",
+      "name": "aliases"
+    },
+    {
+      "id": "aliases",
+      "kind": "repo",
+      "name": "aliases",
+      "parent": "@workspace"
+    },
+    {
+      "id": "aliases:src",
+      "kind": "folder",
+      "name": "src",
+      "origin": "local",
+      "parent": "aliases"
+    },
+    {
+      "id": "aliases:src/index.ts",
+      "kind": "file",
+      "loc": 2,
+      "name": "index.ts",
+      "origin": "local",
+      "parent": "aliases:src"
+    },
+    {
+      "id": "aliases:src/providers",
+      "kind": "folder",
+      "name": "providers",
+      "origin": "local",
+      "parent": "aliases:src"
+    },
+    {
+      "id": "aliases:src/providers/logger.ts",
+      "kind": "file",
+      "loc": 1,
+      "name": "logger.ts",
+      "origin": "local",
+      "parent": "aliases:src/providers"
+    },
+    {
+      "id": "aliases:src/services",
+      "kind": "folder",
+      "name": "services",
+      "origin": "local",
+      "parent": "aliases:src"
+    },
+    {
+      "id": "aliases:src/services/index.ts",
+      "kind": "file",
+      "loc": 6,
+      "name": "index.ts",
+      "origin": "local",
+      "parent": "aliases:src/services"
+    },
+    {
+      "id": "aliases:src/utils",
+      "kind": "folder",
+      "name": "utils",
+      "origin": "local",
+      "parent": "aliases:src"
+    },
+    {
+      "id": "aliases:src/utils/format.ts",
+      "kind": "file",
+      "loc": 1,
+      "name": "format.ts",
+      "origin": "local",
+      "parent": "aliases:src/utils"
+    }
+  ],
+  "schemaVersion": 1,
+  "workspace": "aliases"
+}

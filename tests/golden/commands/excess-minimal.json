@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "excess": 3,
+      "fanOutAvg": 1,
+      "internalEdges": 3,
+      "node": "minimal-cycle:src",
+      "parts": {
+        "fanOut": 0,
+        "tangle": 3,
+        "width": 0
+      },
+      "tangleRatio": 1,
+      "width": 3
+    }
+  ],
+  "params": {
+    "alpha": 1,
+    "fanOut": 10,
+    "width": 25
+  }
+}

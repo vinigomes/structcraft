@@ -1,0 +1,311 @@
+{
+  "edges": [
+    {
+      "from": "modular-di:src/index.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/index.ts",
+          "line": 4
+        }
+      ],
+      "to": "modular-di:src/modules/routes.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/index.ts",
+      "kind": "module-import",
+      "locations": [
+        {
+          "file": "modular-di:src/index.ts",
+          "line": 8
+        }
+      ],
+      "to": "modular-di:src/modules/routes.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/index.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/index.ts",
+          "line": 1
+        }
+      ],
+      "to": "modular-di:src/shared/modular.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/index.ts",
+      "kind": "di-provide",
+      "locations": [
+        {
+          "file": "modular-di:src/index.ts",
+          "line": 7
+        }
+      ],
+      "to": "modular-di:src/shared/providers/index.ts",
+      "weight": 2
+    },
+    {
+      "from": "modular-di:src/index.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/index.ts",
+          "line": 2
+        }
+      ],
+      "to": "modular-di:src/shared/providers/index.ts",
+      "weight": 2
+    },
+    {
+      "from": "modular-di:src/modules/order/controller.ts",
+      "kind": "di-inject",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/order/controller.ts",
+          "line": 7
+        }
+      ],
+      "to": "modular-di:src/modules/order/pricing.handler.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/order/controller.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/order/controller.ts",
+          "line": 3
+        }
+      ],
+      "to": "modular-di:src/modules/order/pricing.handler.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/order/controller.ts",
+      "kind": "di-inject",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/order/controller.ts",
+          "line": 7
+        }
+      ],
+      "to": "modular-di:src/modules/order/service.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/order/controller.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/order/controller.ts",
+          "line": 4
+        }
+      ],
+      "to": "modular-di:src/modules/order/service.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/order/controller.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/order/controller.ts",
+          "line": 1
+        }
+      ],
+      "to": "modular-di:src/shared/modular.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/order/router.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/order/router.ts",
+          "line": 1
+        }
+      ],
+      "to": "modular-di:src/modules/order/controller.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/routes.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/routes.ts",
+          "line": 4
+        }
+      ],
+      "to": "modular-di:src/modules/order/router.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/routes.ts",
+      "kind": "route-child",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/routes.ts",
+          "line": 7
+        }
+      ],
+      "to": "modular-di:src/modules/order/router.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/routes.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/routes.ts",
+          "line": 1
+        }
+      ],
+      "to": "modular-di:src/shared/modular.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/routes.ts",
+      "kind": "di-inject",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/routes.ts",
+          "line": 7
+        }
+      ],
+      "to": "modular-di:src/shared/providers/index.ts",
+      "weight": 1
+    },
+    {
+      "from": "modular-di:src/modules/routes.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "modular-di:src/modules/routes.ts",
+          "line": 2
+        }
+      ],
+      "to": "modular-di:src/shared/providers/index.ts",
+      "weight": 1
+    }
+  ],
+  "findings": [],
+  "nodes": [
+    {
+      "id": "@workspace",
+      "kind": "workspace",
+      "name": "modular-di"
+    },
+    {
+      "id": "modular-di",
+      "kind": "repo",
+      "name": "modular-di",
+      "parent": "@workspace"
+    },
+    {
+      "id": "modular-di:src",
+      "kind": "folder",
+      "name": "src",
+      "origin": "local",
+      "parent": "modular-di"
+    },
+    {
+      "id": "modular-di:src/index.ts",
+      "kind": "file",
+      "loc": 17,
+      "name": "index.ts",
+      "origin": "local",
+      "parent": "modular-di:src"
+    },
+    {
+      "id": "modular-di:src/modules",
+      "kind": "folder",
+      "name": "modules",
+      "origin": "local",
+      "parent": "modular-di:src"
+    },
+    {
+      "id": "modular-di:src/modules/order",
+      "kind": "folder",
+      "name": "order",
+      "origin": "local",
+      "parent": "modular-di:src/modules"
+    },
+    {
+      "id": "modular-di:src/modules/order/controller.ts",
+      "kind": "file",
+      "loc": 15,
+      "name": "controller.ts",
+      "origin": "local",
+      "parent": "modular-di:src/modules/order"
+    },
+    {
+      "id": "modular-di:src/modules/order/pricing.handler.ts",
+      "kind": "file",
+      "loc": 5,
+      "name": "pricing.handler.ts",
+      "origin": "local",
+      "parent": "modular-di:src/modules/order"
+    },
+    {
+      "id": "modular-di:src/modules/order/router.ts",
+      "kind": "file",
+      "loc": 2,
+      "name": "router.ts",
+      "origin": "local",
+      "parent": "modular-di:src/modules/order"
+    },
+    {
+      "id": "modular-di:src/modules/order/service.ts",
+      "kind": "file",
+      "loc": 5,
+      "name": "service.ts",
+      "origin": "local",
+      "parent": "modular-di:src/modules/order"
+    },
+    {
+      "id": "modular-di:src/modules/routes.ts",
+      "kind": "file",
+      "loc": 6,
+      "name": "routes.ts",
+      "origin": "local",
+      "parent": "modular-di:src/modules"
+    },
+    {
+      "id": "modular-di:src/shared",
+      "kind": "folder",
+      "name": "shared",
+      "origin": "local",
+      "parent": "modular-di:src"
+    },
+    {
+      "id": "modular-di:src/shared/modular.ts",
+      "kind": "file",
+      "loc": 7,
+      "name": "modular.ts",
+      "origin": "local",
+      "parent": "modular-di:src/shared"
+    },
+    {
+      "id": "modular-di:src/shared/providers",
+      "kind": "folder",
+      "name": "providers",
+      "origin": "local",
+      "parent": "modular-di:src/shared"
+    },
+    {
+      "id": "modular-di:src/shared/providers/index.ts",
+      "kind": "file",
+      "loc": 6,
+      "name": "index.ts",
+      "origin": "local",
+      "parent": "modular-di:src/shared/providers"
+    }
+  ],
+  "schemaVersion": 1,
+  "workspace": "modular-di"
+}

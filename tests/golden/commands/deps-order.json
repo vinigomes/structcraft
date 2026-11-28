@@ -1,0 +1,22 @@
+{
+  "incoming": [
+    {
+      "kinds": [
+        "import",
+        "route-child"
+      ],
+      "node": "modular-di:src/modules",
+      "weight": 2
+    }
+  ],
+  "node": "modular-di:src/modules/order",
+  "outgoing": [
+    {
+      "kinds": [
+        "import"
+      ],
+      "node": "modular-di:src/shared",
+      "weight": 1
+    }
+  ]
+}

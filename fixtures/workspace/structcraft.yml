@@ -1,0 +1,5 @@
+workspace: acme
+repos:
+  - path: core
+  - path: web
+internalPackages: ["@acme/*"]

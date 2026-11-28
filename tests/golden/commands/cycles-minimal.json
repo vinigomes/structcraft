@@ -1,0 +1,54 @@
+{
+  "cycles": [
+    {
+      "cut": [
+        {
+          "from": "minimal-cycle:src/c.ts",
+          "kinds": [
+            "import"
+          ],
+          "locations": [
+            {
+              "file": "minimal-cycle:src/c.ts",
+              "line": 1
+            }
+          ],
+          "to": "minimal-cycle:src/a.ts",
+          "weight": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "minimal-cycle:src/a.ts",
+          "kinds": [
+            "import"
+          ],
+          "to": "minimal-cycle:src/b.ts",
+          "weight": 1
+        },
+        {
+          "from": "minimal-cycle:src/b.ts",
+          "kinds": [
+            "import"
+          ],
+          "to": "minimal-cycle:src/c.ts",
+          "weight": 1
+        },
+        {
+          "from": "minimal-cycle:src/c.ts",
+          "kinds": [
+            "import"
+          ],
+          "to": "minimal-cycle:src/a.ts",
+          "weight": 1
+        }
+      ],
+      "members": [
+        "minimal-cycle:src/a.ts",
+        "minimal-cycle:src/b.ts",
+        "minimal-cycle:src/c.ts"
+      ],
+      "parent": "minimal-cycle:src"
+    }
+  ]
+}

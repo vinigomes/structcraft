@@ -1,0 +1,184 @@
+{
+  "edges": [
+    {
+      "from": "angular-basic:src/app/app.routes.ts",
+      "kind": "route-child",
+      "locations": [
+        {
+          "file": "angular-basic:src/app/app.routes.ts",
+          "line": 2
+        }
+      ],
+      "to": "angular-basic:src/app/orders/orders.module.ts",
+      "weight": 1
+    },
+    {
+      "from": "angular-basic:src/app/orders/orders.component.ts",
+      "kind": "di-inject",
+      "locations": [
+        {
+          "file": "angular-basic:src/app/orders/orders.component.ts",
+          "line": 8
+        }
+      ],
+      "to": "angular-basic:src/app/orders/orders.service.ts",
+      "weight": 1
+    },
+    {
+      "from": "angular-basic:src/app/orders/orders.component.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "angular-basic:src/app/orders/orders.component.ts",
+          "line": 3
+        }
+      ],
+      "to": "angular-basic:src/app/orders/orders.service.ts",
+      "weight": 1
+    },
+    {
+      "from": "angular-basic:src/app/orders/orders.component.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "angular-basic:src/app/orders/orders.component.ts",
+          "line": 1
+        }
+      ],
+      "to": "npm:@angular/core",
+      "weight": 1
+    },
+    {
+      "from": "angular-basic:src/app/orders/orders.module.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "angular-basic:src/app/orders/orders.module.ts",
+          "line": 3
+        }
+      ],
+      "to": "angular-basic:src/app/orders/orders.component.ts",
+      "weight": 1
+    },
+    {
+      "from": "angular-basic:src/app/orders/orders.module.ts",
+      "kind": "module-import",
+      "locations": [
+        {
+          "file": "angular-basic:src/app/orders/orders.module.ts",
+          "line": 5
+        }
+      ],
+      "to": "angular-basic:src/app/orders/orders.component.ts",
+      "weight": 1
+    },
+    {
+      "from": "angular-basic:src/app/orders/orders.module.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "angular-basic:src/app/orders/orders.module.ts",
+          "line": 1
+        }
+      ],
+      "to": "npm:@angular/core",
+      "weight": 1
+    },
+    {
+      "from": "angular-basic:src/app/orders/orders.service.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "angular-basic:src/app/orders/orders.service.ts",
+          "line": 1
+        }
+      ],
+      "to": "npm:@angular/core",
+      "weight": 1
+    }
+  ],
+  "findings": [],
+  "nodes": [
+    {
+      "external": true,
+      "id": "@external",
+      "kind": "folder",
+      "name": "externos",
+      "parent": "@workspace"
+    },
+    {
+      "id": "@workspace",
+      "kind": "workspace",
+      "name": "angular-basic"
+    },
+    {
+      "id": "angular-basic",
+      "kind": "repo",
+      "name": "angular-basic",
+      "parent": "@workspace"
+    },
+    {
+      "id": "angular-basic:src",
+      "kind": "folder",
+      "name": "src",
+      "origin": "local",
+      "parent": "angular-basic"
+    },
+    {
+      "id": "angular-basic:src/app",
+      "kind": "folder",
+      "name": "app",
+      "origin": "local",
+      "parent": "angular-basic:src"
+    },
+    {
+      "id": "angular-basic:src/app/app.routes.ts",
+      "kind": "file",
+      "loc": 3,
+      "name": "app.routes.ts",
+      "origin": "local",
+      "parent": "angular-basic:src/app"
+    },
+    {
+      "id": "angular-basic:src/app/orders",
+      "kind": "folder",
+      "name": "orders",
+      "origin": "local",
+      "parent": "angular-basic:src/app"
+    },
+    {
+      "id": "angular-basic:src/app/orders/orders.component.ts",
+      "kind": "file",
+      "loc": 9,
+      "name": "orders.component.ts",
+      "origin": "local",
+      "parent": "angular-basic:src/app/orders"
+    },
+    {
+      "id": "angular-basic:src/app/orders/orders.module.ts",
+      "kind": "file",
+      "loc": 4,
+      "name": "orders.module.ts",
+      "origin": "local",
+      "parent": "angular-basic:src/app/orders"
+    },
+    {
+      "id": "angular-basic:src/app/orders/orders.service.ts",
+      "kind": "file",
+      "loc": 7,
+      "name": "orders.service.ts",
+      "origin": "local",
+      "parent": "angular-basic:src/app/orders"
+    },
+    {
+      "external": true,
+      "id": "npm:@angular/core",
+      "kind": "package",
+      "name": "@angular/core",
+      "origin": "third-party",
+      "parent": "@external"
+    }
+  ],
+  "schemaVersion": 1,
+  "workspace": "angular-basic"
+}

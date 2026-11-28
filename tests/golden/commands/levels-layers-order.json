@@ -1,0 +1,30 @@
+{
+  "levels": [
+    {
+      "component": 1,
+      "level": 1,
+      "node": "layers:src/modules/order/router.ts"
+    },
+    {
+      "component": 0,
+      "level": 0,
+      "node": "layers:src/modules/order/controller.ts"
+    },
+    {
+      "component": 0,
+      "level": 0,
+      "node": "layers:src/modules/order/dao.ts"
+    },
+    {
+      "component": 0,
+      "level": 0,
+      "node": "layers:src/modules/order/service.ts"
+    },
+    {
+      "component": 2,
+      "level": 0,
+      "node": "layers:src/modules/order/types.ts"
+    }
+  ],
+  "parent": "layers:src/modules/order"
+}

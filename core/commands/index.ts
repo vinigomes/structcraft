@@ -1,5 +1,13 @@
 import { createCommandsCommand } from './commands.js';
+import { cyclesCommand } from './cycles.js';
+import { depsCommand } from './deps.js';
+import { excessCommand } from './excess.js';
+import { levelsCommand } from './levels.js';
+import { matrixCommand } from './matrix.js';
 import { CommandRegistry } from './registry.js';
+import { rulesCheckCommand } from './rules-check.js';
+import { scanCommand } from './scan.js';
+import { treeCommand } from './tree.js';
 import { versionCommand } from './version.js';
 
 export { CommandInputError, CommandRegistry, UnknownCommandError, describeCommand } from './registry.js';
@@ -11,7 +19,16 @@ export type { CommandContext, CommandDefinition } from './types.js';
  */
 export function createRegistry(): CommandRegistry {
   const registry = new CommandRegistry();
-  registry.register(versionCommand);
-  registry.register(createCommandsCommand(registry));
+  registry
+    .register(versionCommand)
+    .register(createCommandsCommand(registry))
+    .register(scanCommand)
+    .register(treeCommand)
+    .register(depsCommand)
+    .register(matrixCommand)
+    .register(cyclesCommand)
+    .register(levelsCommand)
+    .register(excessCommand)
+    .register(rulesCheckCommand);
   return registry;
 }

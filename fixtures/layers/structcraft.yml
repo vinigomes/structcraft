@@ -1,0 +1,15 @@
+workspace: layers
+layers:
+  - name: entrada
+    match: ["**/router.ts"]
+  - name: controle
+    match: ["**/controller.ts"]
+  - name: aplicação
+    match: ["**/service.ts"]
+  - name: dados
+    match: ["**/dao.ts"]
+rules:
+  - forbid: { from: "src/modules/*/**", to: "src/modules/*/**", unlessSameModule: true }
+    reason: módulos se comunicam só por contratos em shared
+  - forbid: { from: "src/shared/**", to: "src/modules/**" }
+    reason: shared não pode depender de módulos

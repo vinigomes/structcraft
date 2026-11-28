@@ -1,0 +1,89 @@
+{
+  "cells": [
+    {
+      "col": 1,
+      "kinds": [
+        "import"
+      ],
+      "row": 0,
+      "weight": 1
+    },
+    {
+      "col": 3,
+      "kinds": [
+        "import"
+      ],
+      "row": 1,
+      "weight": 1
+    },
+    {
+      "col": 1,
+      "kinds": [
+        "import"
+      ],
+      "row": 2,
+      "weight": 1
+    },
+    {
+      "col": 4,
+      "kinds": [
+        "type-only"
+      ],
+      "row": 2,
+      "weight": 1
+    },
+    {
+      "col": 2,
+      "kinds": [
+        "import"
+      ],
+      "row": 3,
+      "weight": 1
+    },
+    {
+      "col": 4,
+      "kinds": [
+        "type-only"
+      ],
+      "row": 3,
+      "weight": 1
+    },
+    {
+      "col": 3,
+      "kinds": [
+        "type-only"
+      ],
+      "row": 4,
+      "weight": 1
+    }
+  ],
+  "order": [
+    {
+      "label": "router.ts",
+      "level": 1,
+      "node": "layers:src/modules/order/router.ts"
+    },
+    {
+      "label": "controller.ts",
+      "level": 0,
+      "node": "layers:src/modules/order/controller.ts"
+    },
+    {
+      "label": "dao.ts",
+      "level": 0,
+      "node": "layers:src/modules/order/dao.ts"
+    },
+    {
+      "label": "service.ts",
+      "level": 0,
+      "node": "layers:src/modules/order/service.ts"
+    },
+    {
+      "label": "types.ts",
+      "level": 0,
+      "node": "layers:src/modules/order/types.ts"
+    }
+  ],
+  "parent": "layers:src/modules/order",
+  "upward": 3
+}

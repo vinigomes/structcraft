@@ -1,0 +1,219 @@
+{
+  "edges": [
+    {
+      "from": "layers:src/modules/billing/service.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "layers:src/modules/billing/service.ts",
+          "line": 1
+        }
+      ],
+      "to": "layers:src/modules/order/service.ts",
+      "weight": 1
+    },
+    {
+      "from": "layers:src/modules/order/controller.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "layers:src/modules/order/controller.ts",
+          "line": 1
+        }
+      ],
+      "to": "layers:src/modules/order/service.ts",
+      "weight": 1
+    },
+    {
+      "from": "layers:src/modules/order/dao.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "layers:src/modules/order/dao.ts",
+          "line": 1
+        }
+      ],
+      "to": "layers:src/modules/order/controller.ts",
+      "weight": 1
+    },
+    {
+      "from": "layers:src/modules/order/dao.ts",
+      "kind": "type-only",
+      "locations": [
+        {
+          "file": "layers:src/modules/order/dao.ts",
+          "line": 2
+        }
+      ],
+      "to": "layers:src/modules/order/types.ts",
+      "weight": 1
+    },
+    {
+      "from": "layers:src/modules/order/router.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "layers:src/modules/order/router.ts",
+          "line": 1
+        }
+      ],
+      "to": "layers:src/modules/order/controller.ts",
+      "weight": 1
+    },
+    {
+      "from": "layers:src/modules/order/service.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "layers:src/modules/order/service.ts",
+          "line": 1
+        }
+      ],
+      "to": "layers:src/modules/order/dao.ts",
+      "weight": 1
+    },
+    {
+      "from": "layers:src/modules/order/service.ts",
+      "kind": "type-only",
+      "locations": [
+        {
+          "file": "layers:src/modules/order/service.ts",
+          "line": 2
+        }
+      ],
+      "to": "layers:src/modules/order/types.ts",
+      "weight": 1
+    },
+    {
+      "from": "layers:src/modules/order/types.ts",
+      "kind": "type-only",
+      "locations": [
+        {
+          "file": "layers:src/modules/order/types.ts",
+          "line": 1
+        }
+      ],
+      "to": "layers:src/modules/order/service.ts",
+      "weight": 1
+    },
+    {
+      "from": "layers:src/shared/money.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "layers:src/shared/money.ts",
+          "line": 1
+        }
+      ],
+      "to": "layers:src/modules/order/service.ts",
+      "weight": 1
+    }
+  ],
+  "findings": [],
+  "nodes": [
+    {
+      "id": "@workspace",
+      "kind": "workspace",
+      "name": "layers"
+    },
+    {
+      "id": "layers",
+      "kind": "repo",
+      "name": "layers",
+      "parent": "@workspace"
+    },
+    {
+      "id": "layers:src",
+      "kind": "folder",
+      "name": "src",
+      "origin": "local",
+      "parent": "layers"
+    },
+    {
+      "id": "layers:src/modules",
+      "kind": "folder",
+      "name": "modules",
+      "origin": "local",
+      "parent": "layers:src"
+    },
+    {
+      "id": "layers:src/modules/billing",
+      "kind": "folder",
+      "name": "billing",
+      "origin": "local",
+      "parent": "layers:src/modules"
+    },
+    {
+      "id": "layers:src/modules/billing/service.ts",
+      "kind": "file",
+      "loc": 6,
+      "name": "service.ts",
+      "origin": "local",
+      "parent": "layers:src/modules/billing"
+    },
+    {
+      "id": "layers:src/modules/order",
+      "kind": "folder",
+      "name": "order",
+      "origin": "local",
+      "parent": "layers:src/modules"
+    },
+    {
+      "id": "layers:src/modules/order/controller.ts",
+      "kind": "file",
+      "loc": 6,
+      "name": "controller.ts",
+      "origin": "local",
+      "parent": "layers:src/modules/order"
+    },
+    {
+      "id": "layers:src/modules/order/dao.ts",
+      "kind": "file",
+      "loc": 8,
+      "name": "dao.ts",
+      "origin": "local",
+      "parent": "layers:src/modules/order"
+    },
+    {
+      "id": "layers:src/modules/order/router.ts",
+      "kind": "file",
+      "loc": 2,
+      "name": "router.ts",
+      "origin": "local",
+      "parent": "layers:src/modules/order"
+    },
+    {
+      "id": "layers:src/modules/order/service.ts",
+      "kind": "file",
+      "loc": 8,
+      "name": "service.ts",
+      "origin": "local",
+      "parent": "layers:src/modules/order"
+    },
+    {
+      "id": "layers:src/modules/order/types.ts",
+      "kind": "file",
+      "loc": 5,
+      "name": "types.ts",
+      "origin": "local",
+      "parent": "layers:src/modules/order"
+    },
+    {
+      "id": "layers:src/shared",
+      "kind": "folder",
+      "name": "shared",
+      "origin": "local",
+      "parent": "layers:src"
+    },
+    {
+      "id": "layers:src/shared/money.ts",
+      "kind": "file",
+      "loc": 2,
+      "name": "money.ts",
+      "origin": "local",
+      "parent": "layers:src/shared"
+    }
+  ],
+  "schemaVersion": 1,
+  "workspace": "layers"
+}

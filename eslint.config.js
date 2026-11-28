@@ -11,6 +11,8 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      // Falso positivo com as classes de nó do ts-morph (Node<T> genérico).
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
     },
   },
   {

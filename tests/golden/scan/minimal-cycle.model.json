@@ -1,0 +1,87 @@
+{
+  "edges": [
+    {
+      "from": "minimal-cycle:src/a.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "minimal-cycle:src/a.ts",
+          "line": 1
+        }
+      ],
+      "to": "minimal-cycle:src/b.ts",
+      "weight": 1
+    },
+    {
+      "from": "minimal-cycle:src/b.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "minimal-cycle:src/b.ts",
+          "line": 1
+        }
+      ],
+      "to": "minimal-cycle:src/c.ts",
+      "weight": 1
+    },
+    {
+      "from": "minimal-cycle:src/c.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "minimal-cycle:src/c.ts",
+          "line": 1
+        }
+      ],
+      "to": "minimal-cycle:src/a.ts",
+      "weight": 1
+    }
+  ],
+  "findings": [],
+  "nodes": [
+    {
+      "id": "@workspace",
+      "kind": "workspace",
+      "name": "minimal-cycle"
+    },
+    {
+      "id": "minimal-cycle",
+      "kind": "repo",
+      "name": "minimal-cycle",
+      "parent": "@workspace"
+    },
+    {
+      "id": "minimal-cycle:src",
+      "kind": "folder",
+      "name": "src",
+      "origin": "local",
+      "parent": "minimal-cycle"
+    },
+    {
+      "id": "minimal-cycle:src/a.ts",
+      "kind": "file",
+      "loc": 2,
+      "name": "a.ts",
+      "origin": "local",
+      "parent": "minimal-cycle:src"
+    },
+    {
+      "id": "minimal-cycle:src/b.ts",
+      "kind": "file",
+      "loc": 2,
+      "name": "b.ts",
+      "origin": "local",
+      "parent": "minimal-cycle:src"
+    },
+    {
+      "id": "minimal-cycle:src/c.ts",
+      "kind": "file",
+      "loc": 2,
+      "name": "c.ts",
+      "origin": "local",
+      "parent": "minimal-cycle:src"
+    }
+  ],
+  "schemaVersion": 1,
+  "workspace": "minimal-cycle"
+}

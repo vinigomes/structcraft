@@ -1,0 +1,12 @@
+{
+  "edges": 4,
+  "files": 3,
+  "findings": {},
+  "folders": 3,
+  "packages": 2,
+  "repos": [
+    "core",
+    "web"
+  ],
+  "workspace": "acme"
+}

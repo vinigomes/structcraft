@@ -45,20 +45,31 @@ function buildSubcommand(
   setExit: (code: number) => void,
 ) {
   const specs = optionsFromSchema(definition.input);
+  const hasPath = specs.some((s) => s.key === 'path');
   const sub = new Command(definition.name)
     .description(definition.summary)
     .option('--json', 'saída em JSON (determinística)')
-    .option('--input <json>', 'entrada completa em JSON (sobrepõe as flags)');
+    .option('--input <json>', 'entrada completa em JSON (sobrepõe as flags)')
+    .configureOutput({ writeOut: io.stdout, writeErr: io.stderr })
+    .exitOverride()
+    .showHelpAfterError();
+
+  if (hasPath) sub.argument('[path]', 'pasta do repo/workspace ou structcraft.yml (padrão: .)');
 
   for (const spec of specs) {
     const placeholder = spec.kind === 'boolean' ? '' : ` <${spec.kind === 'json' ? 'json' : spec.key}>`;
-    const option = new Option(`--${spec.flag}${placeholder}`, spec.description);
-    sub.addOption(option);
+    sub.addOption(new Option(`--${spec.flag}${placeholder}`, spec.description));
+    if (spec.kind === 'boolean') sub.addOption(new Option(`--no-${spec.flag}`, `desliga --${spec.flag}`));
   }
 
-  sub.action(async (opts: Record<string, unknown>) => {
+  sub.action(async (...args: unknown[]) => {
+    const opts = (hasPath ? args[1] : args[0]) as Record<string, unknown>;
+    const positional = hasPath ? (args[0] as string | undefined) : undefined;
     try {
       const input = buildInput(specs, opts);
+      if (positional !== undefined && input && typeof input === 'object' && !('path' in input)) {
+        (input as Record<string, unknown>)['path'] = positional;
+      }
       const output = await registry.invoke(definition.name, input, { cwd: io.cwd });
       const asJson = opts['json'] === true || !definition.format;
       io.stdout(asJson ? stableStringify(output) : `${definition.format?.(output) ?? ''}\n`);

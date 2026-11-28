@@ -1,0 +1,72 @@
+{
+  "edges": [
+    {
+      "from": "submodule:src/index.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "submodule:src/index.ts",
+          "line": 1
+        }
+      ],
+      "to": "submodule:src/shared/index.ts",
+      "weight": 1
+    }
+  ],
+  "findings": [
+    {
+      "kind": "credential-in-config",
+      "location": {
+        "file": "submodule:.gitmodules",
+        "line": 3
+      },
+      "message": "URL com credencial embutida em .gitmodules: revogue o token e use variável de ambiente ou deploy token",
+      "severity": "error"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "@workspace",
+      "kind": "workspace",
+      "name": "submodule"
+    },
+    {
+      "id": "submodule",
+      "kind": "repo",
+      "name": "submodule",
+      "parent": "@workspace"
+    },
+    {
+      "id": "submodule:src",
+      "kind": "folder",
+      "name": "src",
+      "origin": "local",
+      "parent": "submodule"
+    },
+    {
+      "id": "submodule:src/index.ts",
+      "kind": "file",
+      "loc": 2,
+      "name": "index.ts",
+      "origin": "local",
+      "parent": "submodule:src"
+    },
+    {
+      "id": "submodule:src/shared",
+      "kind": "submodule",
+      "name": "shared",
+      "origin": "submodule",
+      "parent": "submodule:src"
+    },
+    {
+      "id": "submodule:src/shared/index.ts",
+      "kind": "file",
+      "loc": 1,
+      "name": "index.ts",
+      "origin": "submodule",
+      "parent": "submodule:src/shared"
+    }
+  ],
+  "schemaVersion": 1,
+  "workspace": "submodule"
+}

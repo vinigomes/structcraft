@@ -1,0 +1,135 @@
+{
+  "edges": [
+    {
+      "from": "core:src/index.ts",
+      "kind": "re-export",
+      "locations": [
+        {
+          "file": "core:src/index.ts",
+          "line": 1
+        }
+      ],
+      "to": "core:src/format.ts",
+      "weight": 1
+    },
+    {
+      "from": "web:src/page.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "web:src/page.ts",
+          "line": 1
+        }
+      ],
+      "to": "core:src/format.ts",
+      "weight": 1
+    },
+    {
+      "from": "web:src/page.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "web:src/page.ts",
+          "line": 2
+        }
+      ],
+      "to": "npm:lodash",
+      "weight": 1
+    },
+    {
+      "from": "web:src/page.ts",
+      "kind": "import",
+      "locations": [
+        {
+          "file": "web:src/page.ts",
+          "line": 3
+        }
+      ],
+      "to": "npm:node:fs",
+      "weight": 1
+    }
+  ],
+  "findings": [],
+  "nodes": [
+    {
+      "external": true,
+      "id": "@external",
+      "kind": "folder",
+      "name": "externos",
+      "parent": "@workspace"
+    },
+    {
+      "id": "@workspace",
+      "kind": "workspace",
+      "name": "acme"
+    },
+    {
+      "id": "core",
+      "kind": "repo",
+      "name": "core",
+      "parent": "@workspace"
+    },
+    {
+      "id": "core:src",
+      "kind": "folder",
+      "name": "src",
+      "origin": "local",
+      "parent": "core"
+    },
+    {
+      "id": "core:src/format.ts",
+      "kind": "file",
+      "loc": 1,
+      "name": "format.ts",
+      "origin": "local",
+      "parent": "core:src"
+    },
+    {
+      "id": "core:src/index.ts",
+      "kind": "file",
+      "loc": 1,
+      "name": "index.ts",
+      "origin": "local",
+      "parent": "core:src"
+    },
+    {
+      "external": true,
+      "id": "npm:lodash",
+      "kind": "package",
+      "name": "lodash",
+      "origin": "third-party",
+      "parent": "@external"
+    },
+    {
+      "external": true,
+      "id": "npm:node:fs",
+      "kind": "package",
+      "name": "node:fs",
+      "origin": "third-party",
+      "parent": "@external"
+    },
+    {
+      "id": "web",
+      "kind": "repo",
+      "name": "web",
+      "parent": "@workspace"
+    },
+    {
+      "id": "web:src",
+      "kind": "folder",
+      "name": "src",
+      "origin": "local",
+      "parent": "web"
+    },
+    {
+      "id": "web:src/page.ts",
+      "kind": "file",
+      "loc": 4,
+      "name": "page.ts",
+      "origin": "local",
+      "parent": "web:src"
+    }
+  ],
+  "schemaVersion": 1,
+  "workspace": "acme"
+}

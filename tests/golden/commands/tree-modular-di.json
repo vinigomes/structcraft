@@ -1,0 +1,52 @@
+{
+  "nodes": [
+    {
+      "depth": 0,
+      "files": 8,
+      "id": "@workspace",
+      "kind": "workspace",
+      "loc": 63,
+      "name": "modular-di"
+    },
+    {
+      "depth": 1,
+      "files": 8,
+      "id": "modular-di",
+      "kind": "repo",
+      "loc": 63,
+      "name": "modular-di"
+    },
+    {
+      "depth": 2,
+      "files": 8,
+      "id": "modular-di:src",
+      "kind": "folder",
+      "loc": 63,
+      "name": "src"
+    },
+    {
+      "depth": 3,
+      "files": 1,
+      "id": "modular-di:src/index.ts",
+      "kind": "file",
+      "loc": 17,
+      "name": "index.ts"
+    },
+    {
+      "depth": 3,
+      "files": 5,
+      "id": "modular-di:src/modules",
+      "kind": "folder",
+      "loc": 33,
+      "name": "modules"
+    },
+    {
+      "depth": 3,
+      "files": 2,
+      "id": "modular-di:src/shared",
+      "kind": "folder",
+      "loc": 13,
+      "name": "shared"
+    }
+  ]
+}
