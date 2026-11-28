@@ -1,6 +1,6 @@
 node_modules/
 dist/
 coverage/
-.structcraft/
+.structcraft/model.json
 *.log
 .DS_Store

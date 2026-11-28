@@ -84,7 +84,12 @@ export class ModuleResolver {
     );
     if (!resolvedModule) return undefined;
     const file = resolvePath(resolvedModule.resolvedFileName);
-    if (resolvedModule.isExternalLibraryImport || file.includes(`${sep}node_modules${sep}`)) {
+    // O próprio repo pode estar dentro de um node_modules: só conta o trecho abaixo do repo.
+    const insideRepo = isInside(this.options.repoDir, file);
+    const viaNodeModules = insideRepo
+      ? relative(this.options.repoDir, file).split(sep).includes('node_modules')
+      : resolvedModule.isExternalLibraryImport === true || file.includes(`${sep}node_modules${sep}`);
+    if (viaNodeModules) {
       return specifier.startsWith('.') || isAbsolute(specifier)
         ? undefined
         : { kind: 'package', name: packageNameOf(specifier) };

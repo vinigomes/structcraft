@@ -1,57 +1,172 @@
 # StructCraft
 
-Ferramenta de análise de estrutura e arquitetura de código: matriz de dependências, ciclos, levelização, regras de camadas, simulação de refatoração e gate de CI. Começa pelo ecossistema TypeScript (Node/Express e Angular).
+Ferramenta de análise de estrutura e arquitetura de código. Lê o projeto TypeScript/JavaScript, monta o grafo de dependências hierárquico (repo → pastas → arquivos) e mostra onde a estrutura dói: ciclos em qualquer nível, dependências que violam as camadas e pastas complexas demais. Dá para simular uma refatoração antes de mexer no código e barrar regressões no CI.
 
-> **Status:** alpha, marco M0 (fundação). Ainda não analisa código — veja o roadmap em [`SPEC.md`](SPEC.md) §10.
+Começa pelo ecossistema TypeScript (Node/Express e Angular), com suporte específico a injeção de dependência por decorators (`@predialize/modular`), aliases do `tsconfig` e do `module-alias`, barris (`index.ts`), git submodules e workspaces com vários repositórios.
 
-## Uso
+> **Status:** alpha. Funciona de ponta a ponta (CLI, MCP, interface, relatório, gate de CI e app desktop), mas a API e o formato do `structcraft.yml` ainda podem mudar.
+
+## Instalação
+
+Requer Node 22 ou mais novo.
 
 ```bash
+git clone https://github.com/vinigomes/structcraft && cd structcraft
 npm install
-npm run dev -- commands          # lista os comandos
-npm run dev -- version --json    # saída JSON determinística
+npm run build
+npm link            # deixa o comando `structcraft` disponível
 ```
 
-Depois do build (`npm run build`), os binários ficam em `dist/`:
+## Primeiros passos
 
 ```bash
-node dist/cli/main.js commands
-node dist/mcp/main.js            # servidor MCP via stdio
+structcraft ui ../meu-repo          # abre a interface no navegador
+structcraft scan ../meu-repo        # resumo + grava .structcraft/model.json
+structcraft cycles ../meu-repo      # ciclos e onde cortar
+structcraft rules-check ../meu-repo # violações de camadas
+structcraft report ../meu-repo      # HTML interativo, autocontido, funciona offline
 ```
 
-### Servidor MCP
+Todo comando aceita `--json` (saída determinística) e `--help`.
 
-Cada comando do registro vira uma tool `structcraft_<comando>`. Exemplo de configuração em um cliente MCP:
+## Interface
+
+`structcraft ui <pasta>` sobe um servidor local (só em `127.0.0.1`) e abre a interface:
+
+- **Matriz** de dependências hierárquica: expanda pastas na própria matriz; a ordem é levelizada (consumidores em cima, base embaixo). Células vermelhas abaixo da diagonal são dependências "para cima", ou seja, ciclos. Clique numa célula para ver os arquivos e linhas que a compõem.
+- **Mapa nivelado**: os filhos de uma pasta dispostos por nível, com as setas que quebram a levelização em destaque.
+- **Vizinhança**: quem usa o item selecionado e do que ele depende.
+- **Camadas**: as camadas do `structcraft.yml`, com as dependências permitidas e as violações.
+- **Achados**: ciclos (com o corte sugerido), violações, excesso de complexidade e problemas da extração.
+- **Simulação**: mova, renomeie, mescle, extraia ou corte dependências num modelo virtual e veja ciclos, violações e excesso antes e depois. Exporte o plano em Markdown e JSON.
+
+No modo `ui`, clique em `arquivo:linha` para abrir no VS Code (`code -g`; troque com `STRUCTCRAFT_EDITOR`). Busca rápida com `Ctrl+K`.
+
+`structcraft report` gera a mesma interface num único arquivo HTML, com o modelo embutido, para anexar num MR ou mandar para alguém.
+
+## Comandos
+
+| Comando                     | O que faz                                                            |
+| --------------------------- | -------------------------------------------------------------------- |
+| `scan`                      | Analisa e grava `.structcraft/model.json`                            |
+| `tree`                      | Hierarquia com contagem de arquivos e linhas                         |
+| `deps --node <id>`          | Dependências e dependentes de um item (`--level file\|folder\|repo`) |
+| `matrix [--node <id>]`      | Matriz de dependências em texto                                      |
+| `cycles`                    | Ciclos em todos os níveis, com corte sugerido                        |
+| `levels [--node <id>]`      | Levelização dos filhos de um item                                    |
+| `excess`                    | Ranking de excesso de complexidade                                   |
+| `rules-check`               | Violações das regras de arquitetura                                  |
+| `simulate --actions <json>` | Antes/depois de ações virtuais e plano em Markdown                   |
+| `baseline-save`             | Grava o estado atual como baseline                                   |
+| `check`                     | Gate de CI: falha só com regressões em relação ao baseline           |
+| `report`                    | Relatório HTML autocontido                                           |
+| `ui`                        | Interface num servidor local                                         |
+| `commands`                  | Lista os comandos e seus schemas                                     |
+
+IDs de item seguem o formato `<repo>:<caminho>`, por exemplo `portal-api:src/modules/instance`. Os comandos que analisam aceitam `--model .structcraft/model.json` para reaproveitar uma varredura.
+
+## Configuração (`structcraft.yml`)
+
+Opcional. Sem ele, a ferramenta analisa a pasta como um repo único e usa camadas padrão (`router → controller → service/handlers → dao/schema`).
+
+```yaml
+workspace: predialize
+repos: # vários repos locais no mesmo modelo
+  - path: ../portal-api
+  - path: ../portal-admin
+internalPackages: ['@predialize/*']
+submodules: resolve # resolve | boundary | ignore
+exclude: ['**/*.spec.ts']
+
+layers: # de cima para baixo: cima pode depender de baixo
+  - name: entrada
+    match: ['**/router.ts']
+  - name: controle
+    match: ['**/controller.ts']
+  - name: aplicação
+    match: ['**/handlers/**', '**/service.ts']
+  - name: dados
+    match: ['**/dao.ts', '**/schema.ts']
+rules:
+  - forbid: { from: 'src/modules/*/**', to: 'src/modules/*/**', unlessSameModule: true }
+    reason: módulos se comunicam só por contratos em shared
+  - forbid: { from: 'src/shared/**', to: 'src/modules/**' }
+strict: false # true: proíbe também pular camadas
+
+analysis:
+  typeOnlyInCycles: false # import type não conta para ciclos (padrão)
+  followBarrels: true # imports nomeados apontam para quem declara, atravessando index.ts
+excess:
+  width: 25
+  fanOut: 10
+  alpha: 1
+  threshold: 0 # acima disso, o check considera achado
+```
+
+## Gate de CI
+
+Grave o baseline uma vez e faça commit dele. O `check` só falha quando surge um ciclo novo, uma violação nova ou quando o excesso de uma pasta piora.
+
+```bash
+structcraft baseline-save
+git add .structcraft/baseline.json
+```
+
+GitLab (aparece no widget de qualidade do MR):
+
+```yaml
+structcraft:
+  image: node:22
+  script:
+    - npx structcraft check --format gitlab --out gl-code-quality.json
+  artifacts:
+    reports:
+      codequality: gl-code-quality.json
+```
+
+GitHub Actions (anotações no PR):
+
+```yaml
+- run: npx structcraft check --format github
+```
+
+Também há `--format junit` para qualquer CI que leia JUnit.
+
+## Servidor MCP
+
+Cada comando vira uma tool `structcraft_<comando>`, para agentes analisarem e verificarem a estrutura:
 
 ```json
 {
   "mcpServers": {
-    "structcraft": {
-      "command": "node",
-      "args": ["/caminho/para/structcraft/dist/mcp/main.js"]
-    }
+    "structcraft": { "command": "node", "args": ["/caminho/para/structcraft/dist/mcp/main.js"] }
   }
 }
+```
+
+## App desktop
+
+`app/src-tauri` empacota a mesma interface numa janela nativa (Tauri 2). O app pede a pasta, sobe o `structcraft ui` como processo filho e precisa do Node 22+ instalado.
+
+```bash
+npm run build
+cd app/src-tauri && cargo tauri build   # ou: cargo build --release
 ```
 
 ## Desenvolvimento
 
 ```bash
 npm run verify                   # lint + typecheck + testes
+npm run dev -- cycles fixtures/layers
+npm run dev:app                  # interface com hot reload (precisa de structcraft ui rodando para /api)
 UPDATE_GOLDEN=1 npm test         # regenera golden files (revise o diff!)
 ```
 
-Arquitetura, regras do projeto e fluxo de trabalho para agentes: [`AGENTS.md`](AGENTS.md).
-
-### Adicionando um comando
-
-1. Crie `core/commands/<nome>.ts` com `defineCommand({ name, summary, input, output, run, format })`.
-2. Registre em `core/commands/index.ts`.
-3. Pronto: ele aparece no CLI (`structcraft <nome>`), no MCP (`structcraft_<nome>`) e em `structcraft commands`.
+Arquitetura, regras do projeto e fluxo de trabalho para agentes: [`AGENTS.md`](AGENTS.md). Especificação: [`SPEC.md`](SPEC.md).
 
 ## Clean-room
 
-StructCraft é uma reimplementação independente, inspirada em conceitos publicados (DSM, levelização, componentes fortemente conexos). Não contém código, assets ou marcas de nenhum produto comercial e não tem afiliação com eles.
+StructCraft é uma reimplementação independente, baseada em conceitos publicados (matriz de dependências, levelização de Lakos, componentes fortemente conexos de Tarjan, heurística de feedback arc set de Eades, Lin e Smyth). Não contém código, assets ou marcas de nenhum produto comercial e não tem afiliação com eles.
 
 ## Licença
 

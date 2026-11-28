@@ -261,6 +261,35 @@
             "description": "model.json salvo por \"scan\" (evita varrer de novo)",
             "type": "string"
           },
+          "out": {
+            "default": "structcraft-report.html",
+            "description": "Arquivo de saída",
+            "type": "string"
+          },
+          "path": {
+            "default": ".",
+            "description": "Pasta do repo ou workspace (com structcraft.yml), ou o próprio structcraft.yml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "out"
+        ],
+        "type": "object"
+      },
+      "name": "report",
+      "summary": "Gera um relatório HTML autocontido e interativo (matriz, mapa, achados), que funciona offline"
+    },
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "description": "model.json salvo por \"scan\" (evita varrer de novo)",
+            "type": "string"
+          },
           "path": {
             "default": ".",
             "description": "Pasta do repo ou workspace (com structcraft.yml), ou o próprio structcraft.yml",

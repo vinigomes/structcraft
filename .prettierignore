@@ -3,3 +3,5 @@ node_modules
 fixtures
 tests/golden
 package-lock.json
+app/src-tauri/target
+app/src-tauri/gen

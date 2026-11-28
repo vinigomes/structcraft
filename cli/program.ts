@@ -10,6 +10,7 @@ import { redactUrl } from '../core/security/redact.js';
 import { stableStringify } from '../core/serialize.js';
 import { TOOL_NAME, TOOL_VERSION } from '../core/version.js';
 import { coerceOption, optionsFromSchema } from './options.js';
+import { uiSubcommand } from './ui.js';
 
 export interface CliIO {
   stdout: (text: string) => void;
@@ -35,6 +36,9 @@ export function buildProgram(registry: CommandRegistry, io: CliIO, setExit: (cod
   for (const definition of registry.list()) {
     program.addCommand(buildSubcommand(definition, registry, io, setExit));
   }
+  program.addCommand(
+    uiSubcommand(io, setExit).configureOutput({ writeOut: io.stdout, writeErr: io.stderr }).exitOverride(),
+  );
   return program;
 }
 

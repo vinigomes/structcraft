@@ -1,6 +1,6 @@
 import { Node, SyntaxKind, type SourceFile } from 'ts-morph';
 
-import { collectIdentifiers } from '../extract/symbols.js';
+import { collectIdentifiers } from './identifiers.js';
 import {
   decoratorConfigEdges,
   frameworkDecoratorName,

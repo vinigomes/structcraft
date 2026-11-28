@@ -6,6 +6,7 @@ import { excessCommand } from './excess.js';
 import { levelsCommand } from './levels.js';
 import { matrixCommand } from './matrix.js';
 import { CommandRegistry } from './registry.js';
+import { reportCommand } from './report.js';
 import { rulesCheckCommand } from './rules-check.js';
 import { scanCommand } from './scan.js';
 import { simulateCommand } from './simulate.js';
@@ -34,6 +35,7 @@ export function createRegistry(): CommandRegistry {
     .register(rulesCheckCommand)
     .register(simulateCommand)
     .register(baselineSaveCommand)
-    .register(checkCommand);
+    .register(checkCommand)
+    .register(reportCommand);
   return registry;
 }

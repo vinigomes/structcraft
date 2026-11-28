@@ -1,7 +1,7 @@
 import { Node, SyntaxKind, type SourceFile } from 'ts-morph';
 
 import type { EdgeKind } from '../model/types.js';
-import { collectIdentifiers } from '../extract/symbols.js';
+import { collectIdentifiers } from './identifiers.js';
 import type { ExtractContext, RawEdge } from './types.js';
 
 /** Mapa decorator → propriedade do objeto de configuração → tipo de aresta. */

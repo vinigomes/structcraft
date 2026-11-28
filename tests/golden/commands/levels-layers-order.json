@@ -13,12 +13,12 @@
     {
       "component": 0,
       "level": 0,
-      "node": "layers:src/modules/order/dao.ts"
+      "node": "layers:src/modules/order/service.ts"
     },
     {
       "component": 0,
       "level": 0,
-      "node": "layers:src/modules/order/service.ts"
+      "node": "layers:src/modules/order/dao.ts"
     },
     {
       "component": 2,

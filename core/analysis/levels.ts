@@ -1,5 +1,5 @@
 import { adjacency, aggregateVisible, type Aggregation } from './aggregate.js';
-import { stronglyConnected } from './cycles.js';
+import { feedbackOrder, stronglyConnected } from './cycles.js';
 import type { EdgeFilter, Hierarchy } from './hierarchy.js';
 
 export interface LevelInfo {
@@ -52,12 +52,31 @@ export function levelize(agg: Aggregation): LevelInfo[] {
     return memo.get(start) ?? 0;
   };
 
+  // Dentro de cada ciclo, ordena pela heurística de feedback: só as arestas que realmente
+  // "voltam" ficam abaixo da diagonal da matriz.
+  const rank = new Map<string, number>();
+  components.forEach((members) => {
+    if (members.length < 2) return;
+    const set = new Set(members);
+    const order = feedbackOrder(
+      members,
+      agg.edges.filter((e) => set.has(e.from) && set.has(e.to)),
+    );
+    order.forEach((n, i) => rank.set(n, i));
+  });
+
   return agg.nodes
     .map((node) => {
       const component = compOf.get(node) as number;
       return { node, level: levelOf(component), component };
     })
-    .sort((a, b) => b.level - a.level || a.component - b.component || (a.node < b.node ? -1 : 1));
+    .sort(
+      (a, b) =>
+        b.level - a.level ||
+        a.component - b.component ||
+        (rank.get(a.node) ?? 0) - (rank.get(b.node) ?? 0) ||
+        (a.node < b.node ? -1 : 1),
+    );
 }
 
 export function levelizeChildren(h: Hierarchy, parent: string, filter?: EdgeFilter): LevelInfo[] {

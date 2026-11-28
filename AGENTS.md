@@ -20,7 +20,8 @@ StructCraft é uma ferramenta de análise de estrutura/arquitetura de código (M
 - `ts-morph` para parsing/resolução; `zod` para schemas de entrada/saída dos comandos.
 - Testes: `vitest`. Golden files em `tests/golden/`.
 - MCP: `@modelcontextprotocol/sdk` (stdio).
-- UI (a partir do M3): Tauri 2.
+- UI: React + Vite em `app/` (um único HTML autocontido), usando `core/analysis` direto no navegador. Casca desktop em `app/src-tauri` (Tauri 2).
+- `core/analysis` e `core/model` rodam no navegador: nada de `node:*`, ts-morph ou fs ali (há teste garantindo).
 
 ## Estrutura
 
@@ -33,7 +34,7 @@ core/
   commands/     # registro único (um arquivo por comando)
 cli/            # adaptador CLI
 mcp/            # adaptador MCP
-app/            # UI Tauri (M3+)
+app/            # interface React (src/) e casca Tauri (src-tauri/)
 fixtures/       # projetos sintéticos de teste
 tests/
 ```

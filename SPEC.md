@@ -297,7 +297,7 @@ Todos com `--json`. Todos expostos como tools no servidor MCP com o mesmo nome (
 
 ## 12. Questões em aberto
 
-1. Svelte ou React no front do Tauri? (decidir no M3 — protótipo da Matriz nos dois e medir fps)
-2. `type-only` conta para ciclo por padrão?
-3. Granularidade padrão da UI: arquivo ou símbolo?
+1. ~~Svelte ou React no front do Tauri?~~ **Decidido:** React + Vite, com a Matriz em Canvas virtualizado (3.900 linhas a ~60 fps no teste com 3.600 arquivos). A mesma interface serve o `ui`, o relatório e o app Tauri.
+2. ~~`type-only` conta para ciclo por padrão?~~ **Decidido:** não (`analysis.typeOnlyInCycles: false`); a matriz mostra essas arestas, com filtro.
+3. ~~Granularidade padrão da UI: arquivo ou símbolo?~~ **Decidido:** arquivo. Na simulação, "extrair" move arquivos para uma pasta nova; extração de símbolos fica para quando houver granularidade de símbolo.
 4. ~~Ferramenta interna da Predialize ou projeto pessoal open source?~~ **Decidido (28/11/2026):** projeto pessoal open source, licença dupla MIT OR Apache-2.0, em `github.com/vinigomes/structcraft`.

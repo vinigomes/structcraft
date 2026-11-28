@@ -39,7 +39,8 @@ export const scanCommand = defineCommand({
         : join(workspace.rootDir, '.structcraft', 'model.json');
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(out, stableStringify(model));
-      modelPath = relative(ctx.cwd, out).split('\\').join('/') || out;
+      const rel = relative(ctx.cwd, out).split('\\').join('/');
+      modelPath = rel && !rel.startsWith('..') ? rel : out;
     }
     return Promise.resolve({
       workspace: model.workspace,

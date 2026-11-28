@@ -9,7 +9,7 @@
       "weight": 1
     },
     {
-      "col": 3,
+      "col": 2,
       "kinds": [
         "import"
       ],
@@ -17,11 +17,27 @@
       "weight": 1
     },
     {
+      "col": 3,
+      "kinds": [
+        "import"
+      ],
+      "row": 2,
+      "weight": 1
+    },
+    {
+      "col": 4,
+      "kinds": [
+        "type-only"
+      ],
+      "row": 2,
+      "weight": 1
+    },
+    {
       "col": 1,
       "kinds": [
         "import"
       ],
-      "row": 2,
+      "row": 3,
       "weight": 1
     },
     {
@@ -29,27 +45,11 @@
       "kinds": [
         "type-only"
       ],
-      "row": 2,
+      "row": 3,
       "weight": 1
     },
     {
       "col": 2,
-      "kinds": [
-        "import"
-      ],
-      "row": 3,
-      "weight": 1
-    },
-    {
-      "col": 4,
-      "kinds": [
-        "type-only"
-      ],
-      "row": 3,
-      "weight": 1
-    },
-    {
-      "col": 3,
       "kinds": [
         "type-only"
       ],
@@ -69,14 +69,14 @@
       "node": "layers:src/modules/order/controller.ts"
     },
     {
-      "label": "dao.ts",
-      "level": 0,
-      "node": "layers:src/modules/order/dao.ts"
-    },
-    {
       "label": "service.ts",
       "level": 0,
       "node": "layers:src/modules/order/service.ts"
+    },
+    {
+      "label": "dao.ts",
+      "level": 0,
+      "node": "layers:src/modules/order/dao.ts"
     },
     {
       "label": "types.ts",
@@ -85,5 +85,5 @@
     }
   ],
   "parent": "layers:src/modules/order",
-  "upward": 3
+  "upward": 2
 }
