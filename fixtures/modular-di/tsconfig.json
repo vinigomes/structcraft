@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "baseUrl": "./src",
+    "module": "commonjs",
+    "experimentalDecorators": true,
+    "paths": { "@shared/*": ["shared/*"] }
+  },
+  "include": ["src"]
+}

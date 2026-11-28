@@ -1,0 +1,2 @@
+commands  Lista os comandos disponíveis e seus schemas de entrada
+version   Mostra nome e versão da ferramenta

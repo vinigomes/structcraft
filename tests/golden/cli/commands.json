@@ -1,0 +1,24 @@
+{
+  "commands": [
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "commands",
+      "summary": "Lista os comandos disponíveis e seus schemas de entrada"
+    },
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "version",
+      "summary": "Mostra nome e versão da ferramenta"
+    }
+  ]
+}

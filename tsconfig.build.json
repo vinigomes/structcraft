@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["core", "cli", "mcp"],
+  "exclude": ["node_modules", "dist", "fixtures", "tests", "**/*.test.ts"]
+}

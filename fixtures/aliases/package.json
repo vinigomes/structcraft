@@ -1,0 +1,9 @@
+{
+  "name": "fixture-aliases",
+  "private": true,
+  "_moduleAliases": {
+    "@services": "./src/services",
+    "@utils": "./src/utils",
+    "@providers": "./src/providers"
+  }
+}

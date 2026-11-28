@@ -1,0 +1,50 @@
+{
+  "name": "structcraft",
+  "version": "0.0.1",
+  "description": "Análise de estrutura e arquitetura de código: matriz de dependências, ciclos, camadas e simulação de refatoração.",
+  "license": "MIT OR Apache-2.0",
+  "author": "Vinícius Roggia Gomes",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vinigomes/structcraft.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "structcraft": "dist/cli/main.js",
+    "structcraft-mcp": "dist/mcp/main.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx cli/main.ts",
+    "mcp": "tsx mcp/main.ts",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm run lint && npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "commander": "^15.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

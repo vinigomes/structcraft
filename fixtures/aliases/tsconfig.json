@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "baseUrl": "./src",
+    "module": "commonjs",
+    "paths": {
+      "@services": ["services"],
+      "@utils/*": ["utils/*"],
+      "@legacy/*": ["legacy/*"]
+    }
+  },
+  "include": ["src"]
+}

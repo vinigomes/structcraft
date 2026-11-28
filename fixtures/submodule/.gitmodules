@@ -1,0 +1,4 @@
+[submodule "src/shared"]
+	path = src/shared
+	url = https://ci-bot:FAKE-TOKEN-0000-not-real@git.example.com/acme/shared.git
+	branch = main
