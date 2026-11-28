@@ -16,7 +16,7 @@ StructCraft é uma ferramenta de análise de estrutura/arquitetura de código (M
 
 ## Stack
 
-- Node 20+, TypeScript estrito (`strict: true`, sem `any` implícito).
+- Node 22+, TypeScript estrito (`strict: true`, sem `any` implícito).
 - `ts-morph` para parsing/resolução; `zod` para schemas de entrada/saída dos comandos.
 - Testes: `vitest`. Golden files em `tests/golden/`.
 - MCP: `@modelcontextprotocol/sdk` (stdio).

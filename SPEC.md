@@ -53,7 +53,7 @@ Levantado nos repositórios da Predialize (ex.: `platform/applications/portal/ap
 
 ### 4.1 Linguagem e componentes
 
-- **Núcleo em TypeScript (Node 20+)** usando a TypeScript Compiler API (via `ts-morph`) — é a única forma confiável de resolver `paths`, re-exports (`index.ts` barris), tipos de parâmetros de construtor e decorators.
+- **Núcleo em TypeScript (Node 22+)** usando a TypeScript Compiler API (via `ts-morph`) — é a única forma confiável de resolver `paths`, re-exports (`index.ts` barris), tipos de parâmetros de construtor e decorators.
 - **Registro único de comandos** (`core/commands`): cada operação é um comando nomeado, com entrada/saída em JSON Schema (zod). O mesmo registro alimenta:
   - CLI (`structcraft <comando> [--json]`)
   - Servidor MCP (stdio) — para agentes rodarem e verificarem análises
