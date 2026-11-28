@@ -1,3 +1,4 @@
+import { baselineSaveCommand, checkCommand } from './baseline.js';
 import { createCommandsCommand } from './commands.js';
 import { cyclesCommand } from './cycles.js';
 import { depsCommand } from './deps.js';
@@ -7,6 +8,7 @@ import { matrixCommand } from './matrix.js';
 import { CommandRegistry } from './registry.js';
 import { rulesCheckCommand } from './rules-check.js';
 import { scanCommand } from './scan.js';
+import { simulateCommand } from './simulate.js';
 import { treeCommand } from './tree.js';
 import { versionCommand } from './version.js';
 
@@ -29,6 +31,9 @@ export function createRegistry(): CommandRegistry {
     .register(cyclesCommand)
     .register(levelsCommand)
     .register(excessCommand)
-    .register(rulesCheckCommand);
+    .register(rulesCheckCommand)
+    .register(simulateCommand)
+    .register(baselineSaveCommand)
+    .register(checkCommand);
   return registry;
 }

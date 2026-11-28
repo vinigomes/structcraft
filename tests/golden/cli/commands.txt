@@ -1,10 +1,13 @@
-commands     Lista os comandos disponíveis e seus schemas de entrada
-cycles       Ciclos (emaranhados) em todos os níveis, com sugestão de arestas para cortar
-deps         Dependências e dependentes de um nó (arquivo, pasta ou repo)
-excess       Ranking de excesso de complexidade por pasta/repo (onde a estrutura mais dói)
-levels       Levelização dos filhos de um nó (base embaixo, consumidores em cima)
-matrix       Matriz de dependências (DSM) entre os filhos de um nó, em ordem levelizada
-rules-check  Verifica as regras de arquitetura (camadas e dependências proibidas)
-scan         Analisa o workspace/repo e grava o modelo em .structcraft/model.json
-tree         Lista a hierarquia (repo → pastas → arquivos) com contagem de arquivos e linhas
-version      Mostra nome e versão da ferramenta
+baseline-save  Grava o estado atual (ciclos, violações, excesso) como baseline para o gate de CI
+check          Gate de CI: falha só se houver regressão em relação ao baseline
+commands       Lista os comandos disponíveis e seus schemas de entrada
+cycles         Ciclos (emaranhados) em todos os níveis, com sugestão de arestas para cortar
+deps           Dependências e dependentes de um nó (arquivo, pasta ou repo)
+excess         Ranking de excesso de complexidade por pasta/repo (onde a estrutura mais dói)
+levels         Levelização dos filhos de um nó (base embaixo, consumidores em cima)
+matrix         Matriz de dependências (DSM) entre os filhos de um nó, em ordem levelizada
+rules-check    Verifica as regras de arquitetura (camadas e dependências proibidas)
+scan           Analisa o workspace/repo e grava o modelo em .structcraft/model.json
+simulate       Aplica ações virtuais (mover, renomear, mesclar, extrair, cortar) e mostra o antes/depois
+tree           Lista a hierarquia (repo → pastas → arquivos) com contagem de arquivos e linhas
+version        Mostra nome e versão da ferramenta

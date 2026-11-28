@@ -73,7 +73,7 @@ function buildSubcommand(
       const output = await registry.invoke(definition.name, input, { cwd: io.cwd });
       const asJson = opts['json'] === true || !definition.format;
       io.stdout(asJson ? stableStringify(output) : `${definition.format?.(output) ?? ''}\n`);
-      setExit(EXIT_OK);
+      setExit(definition.exitCode?.(output) ?? EXIT_OK);
     } catch (error) {
       reportError(error, io, setExit);
     }

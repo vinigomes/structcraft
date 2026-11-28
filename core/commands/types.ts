@@ -15,6 +15,8 @@ export interface CommandDefinition<I extends z.ZodObject = z.ZodObject, O extend
   run(input: z.infer<I>, ctx: CommandContext): Promise<z.infer<O>>;
   /** Saída legível para humanos no CLI (sem --json). Padrão: JSON. */
   format?(output: z.infer<O>): string;
+  /** Código de saída do CLI a partir da saída (ex.: gate de CI). Padrão: 0. */
+  exitCode?(output: z.infer<O>): number;
 }
 
 /** Ajuda de tipagem: preserva os tipos de entrada/saída de cada comando. */

@@ -28,7 +28,7 @@ const round = (n: number): number => Math.round(n * 100) / 100;
  */
 export function computeExcess(
   h: Hierarchy,
-  params: Partial<ExcessParams> = {},
+  params: { [K in keyof ExcessParams]?: number | undefined } = {},
   filter?: EdgeFilter,
 ): ExcessEntry[] {
   const p: ExcessParams = {

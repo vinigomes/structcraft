@@ -4,6 +4,76 @@
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "description": "Arquivo de baseline (padrão: <workspace>/.structcraft/baseline.json)",
+            "type": "string"
+          },
+          "model": {
+            "description": "model.json salvo por \"scan\" (evita varrer de novo)",
+            "type": "string"
+          },
+          "path": {
+            "default": ".",
+            "description": "Pasta do repo ou workspace (com structcraft.yml), ou o próprio structcraft.yml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "name": "baseline-save",
+      "summary": "Grava o estado atual (ciclos, violações, excesso) como baseline para o gate de CI"
+    },
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "description": "Arquivo de baseline (padrão: <workspace>/.structcraft/baseline.json)",
+            "type": "string"
+          },
+          "format": {
+            "default": "text",
+            "description": "Formato do relatório",
+            "enum": [
+              "text",
+              "junit",
+              "gitlab",
+              "github"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "description": "model.json salvo por \"scan\" (evita varrer de novo)",
+            "type": "string"
+          },
+          "out": {
+            "description": "Grava o relatório (junit/gitlab) neste arquivo",
+            "type": "string"
+          },
+          "path": {
+            "default": ".",
+            "description": "Pasta do repo ou workspace (com structcraft.yml), ou o próprio structcraft.yml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "format"
+        ],
+        "type": "object"
+      },
+      "name": "check",
+      "summary": "Gate de CI: falha só se houver regressão em relação ao baseline"
+    },
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -233,6 +303,156 @@
       },
       "name": "scan",
       "summary": "Analisa o workspace/repo e grava o modelo em .structcraft/model.json"
+    },
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "description": "Lista de ações em JSON",
+            "items": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "node": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "Pasta de destino (criada se não existir)",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "move",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "node",
+                    "to"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "node": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "rename",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "node",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "into": {
+                      "description": "Pasta de destino",
+                      "type": "string"
+                    },
+                    "node": {
+                      "description": "Pasta de origem",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "merge",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "node",
+                    "into"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "nodes": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "to": {
+                      "description": "Nova pasta",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "extract",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "nodes",
+                    "to"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "Remove as dependências from → to",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "cut",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "actionsFile": {
+            "description": "Arquivo JSON com a lista de ações",
+            "type": "string"
+          },
+          "model": {
+            "description": "model.json salvo por \"scan\" (evita varrer de novo)",
+            "type": "string"
+          },
+          "path": {
+            "default": ".",
+            "description": "Pasta do repo ou workspace (com structcraft.yml), ou o próprio structcraft.yml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "name": "simulate",
+      "summary": "Aplica ações virtuais (mover, renomear, mesclar, extrair, cortar) e mostra o antes/depois"
     },
     {
       "inputSchema": {
