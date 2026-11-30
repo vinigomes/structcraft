@@ -9,7 +9,7 @@
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
@@ -82,7 +82,7 @@ fn cli_command(handle: &AppHandle) -> Command {
         return cmd;
     }
     if let Ok(dir) = handle.path().resource_dir() {
-        let bundled = dir.join("structcraft").join("dist").join("cli").join("main.js");
+        let bundled = dir.join("structcraft").join("dist").join("cli").join("main.mjs");
         if bundled.exists() {
             let mut cmd = Command::new("node");
             cmd.arg(bundled);
@@ -100,9 +100,24 @@ fn start_backend(handle: &AppHandle, target: &PathBuf) -> Result<(Child, String)
         // O stdin fica aberto enquanto o app viver; se o app morrer (até por SIGKILL), o filho encerra.
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Não foi possível iniciar o structcraft (o Node 22+ está instalado?): {e}"))?;
+
+    // Guarda as últimas linhas de erro do CLI para mostrar na mensagem se ele falhar.
+    let errors: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    if let Some(stderr) = child.stderr.take() {
+        let sink = Arc::clone(&errors);
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                let mut lines = sink.lock().unwrap();
+                lines.push(line);
+                if lines.len() > 12 {
+                    lines.remove(0);
+                }
+            }
+        });
+    }
 
     let stdout = child.stdout.take().ok_or("Sem saída do structcraft")?;
     for line in BufReader::new(stdout).lines() {
@@ -113,7 +128,12 @@ fn start_backend(handle: &AppHandle, target: &PathBuf) -> Result<(Child, String)
         }
     }
     let status = child.wait().map(|s| s.to_string()).unwrap_or_default();
-    Err(format!("O structcraft encerrou antes de abrir a interface ({status}). Rode `structcraft ui` no terminal para ver o erro."))
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let detail = errors.lock().unwrap().join("\n");
+    Err(format!(
+        "O structcraft encerrou antes de abrir a interface ({status}).\n\n{}",
+        if detail.trim().is_empty() { "Rode `structcraft ui <pasta>` no terminal para ver o erro.".to_string() } else { detail }
+    ))
 }
 
 fn stop_backend(handle: &AppHandle) {

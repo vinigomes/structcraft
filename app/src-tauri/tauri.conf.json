@@ -26,10 +26,8 @@
       "icons/icon.icns"
     ],
     "resources": {
-      "../../dist/cli/": "structcraft/dist/cli/",
-      "../../dist/core/": "structcraft/dist/core/",
-      "../../dist/mcp/": "structcraft/dist/mcp/",
-      "../../dist/app/": "structcraft/dist/app/",
+      "../../dist/bundle/main.mjs": "structcraft/dist/cli/main.mjs",
+      "../../dist/app/index.html": "structcraft/dist/app/index.html",
       "../../package.json": "structcraft/package.json"
     }
   }

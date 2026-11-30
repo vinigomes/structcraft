@@ -32,6 +32,16 @@ jobs:
           node dist/cli/main.js commands --json
           node dist/cli/main.js cycles fixtures/layers
           node dist/cli/main.js report fixtures/layers --out structcraft-report.html
+      - name: CLI empacotado roda sem node_modules (é o que vai no app desktop)
+        shell: bash
+        run: |
+          SC="$RUNNER_TEMP/sc"
+          mkdir -p "$SC/dist/cli" "$SC/dist/app"
+          cp dist/bundle/main.mjs "$SC/dist/cli/"
+          cp dist/app/index.html "$SC/dist/app/"
+          cp package.json "$SC/"
+          node "$SC/dist/cli/main.mjs" scan fixtures/layers --no-save
+          node "$SC/dist/cli/main.mjs" report fixtures/layers --out "$RUNNER_TEMP/r.html"
       - name: Gate estrutural no próprio repo
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: node dist/cli/main.js check --format github

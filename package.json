@@ -25,7 +25,7 @@
     "LICENSE-APACHE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && npm run build:app",
+    "build": "tsc -p tsconfig.build.json && npm run build:app && npm run build:bundle",
     "dev": "tsx cli/main.ts",
     "mcp": "tsx mcp/main.ts",
     "lint": "eslint .",
@@ -36,7 +36,8 @@
     "verify": "npm run lint && npm run typecheck && npm test",
     "build:app": "vite build --config app/vite.config.ts",
     "dev:app": "vite --config app/vite.config.ts",
-    "prepublishOnly": "npm run verify && npm run build"
+    "prepublishOnly": "npm run verify && npm run build",
+    "build:bundle": "node scripts/build-bundle.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -52,6 +53,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "prettier": "^3.10.1",
     "react": "^19.3.1",
