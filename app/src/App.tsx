@@ -11,6 +11,7 @@ import { download, openInEditor, rescan } from './lib/data.js';
 import { autoFocus, expandAll, initialExpansion, LevelCache } from './lib/derive.js';
 import { Details } from './panels/Details.js';
 import { Findings } from './panels/Findings.js';
+import { McpDialog } from './panels/McpDialog.js';
 import { Search } from './panels/Search.js';
 import { Simulation } from './panels/Simulation.js';
 import { Tree } from './panels/Tree.js';
@@ -40,6 +41,7 @@ export function App({ initial }: { initial: UiPayload }) {
   const [typeOnly, setTypeOnly] = useState(true);
   const [showExternal, setShowExternal] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [mcpOpen, setMcpOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
 
@@ -264,6 +266,17 @@ export function App({ initial }: { initial: UiPayload }) {
         >
           {simulating ? 'Sair da simulação' : 'Simular'}
         </button>
+        {payload.mode === 'live' && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setMcpOpen(true);
+            }}
+          >
+            Usar no Claude
+          </button>
+        )}
         {payload.mode === 'live' && (
           <button
             type="button"
@@ -502,6 +515,14 @@ export function App({ initial }: { initial: UiPayload }) {
           />
         )}
       </aside>
+
+      {mcpOpen && (
+        <McpDialog
+          onClose={() => {
+            setMcpOpen(false);
+          }}
+        />
+      )}
 
       {searching && (
         <Search

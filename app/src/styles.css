@@ -681,3 +681,55 @@ svg text {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+/* ---------- diálogo "Usar no Claude" ---------- */
+
+.dialog {
+  width: min(46rem, 94vw);
+  max-height: 80vh;
+  overflow: auto;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.875rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.dialog-body {
+  padding: 0.25rem 1rem 1rem;
+  font-size: var(--step-0);
+}
+
+.dialog-body h3 {
+  font-size: var(--step-0);
+  font-weight: 600;
+  margin: 1.1rem 0 0.4rem;
+}
+
+.dialog-body ol {
+  margin: 0 0 0.6rem;
+  padding-left: 1.25rem;
+}
+
+.code {
+  margin: 0 0 0.5rem;
+  padding: 0.65rem 0.8rem;
+  background: var(--paper-sunk);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dialog-body code {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.85em;
+  padding: 0.05em 0.3em;
+  background: var(--paper-sunk);
+  border-radius: 2px;
+}

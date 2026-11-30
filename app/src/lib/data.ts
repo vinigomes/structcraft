@@ -41,3 +41,18 @@ export function download(filename: string, content: string, type: string): void 
     URL.revokeObjectURL(url);
   }, 1000);
 }
+
+export interface McpConfig {
+  workspace: string;
+  command: string;
+  args: string[];
+  desktopConfig: string;
+  claudeCode: string;
+}
+
+/** Configuração do servidor MCP com os caminhos desta máquina (só no modo live). */
+export async function loadMcpConfig(): Promise<McpConfig> {
+  const res = await fetch('/api/mcp-config', { headers: { 'x-structcraft': '1' } });
+  if (!res.ok) throw new Error(`Não foi possível gerar a configuração: ${await res.text()}`);
+  return (await res.json()) as McpConfig;
+}

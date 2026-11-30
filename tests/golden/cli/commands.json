@@ -257,6 +257,32 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "name": {
+            "default": "structcraft",
+            "description": "Nome do servidor na configuração",
+            "pattern": "^[a-z0-9-]+$",
+            "type": "string"
+          },
+          "path": {
+            "default": ".",
+            "description": "Pasta padrão das análises (repo ou workspace com structcraft.yml)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "mcp-config",
+      "summary": "Mostra como conectar o servidor MCP do StructCraft ao Claude Desktop ou ao Claude Code"
+    },
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
           "model": {
             "description": "model.json salvo por \"scan\" (evita varrer de novo)",
             "type": "string"

@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 
 import { Command, Option } from 'commander';
 
+import { createRegistry } from '../core/commands/index.js';
 import { isInside } from '../core/extract/resolver.js';
 import { scanWorkspace } from '../core/extract/scan.js';
 import { serializePayload, type UiPayload } from '../core/model/payload.js';
@@ -73,6 +74,15 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
 
     if (req.method === 'GET' && url.pathname === '/api/payload') {
       send(res, 200, 'application/json', serializePayload(state.payload));
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/mcp-config') {
+      const config = await createRegistry().invoke(
+        'mcp-config',
+        { path: options.target },
+        { cwd: options.target },
+      );
+      send(res, 200, 'application/json', JSON.stringify(config));
       return;
     }
     if (req.method === 'POST' && url.pathname === '/api/rescan') {

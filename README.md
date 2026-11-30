@@ -134,26 +134,27 @@ Também há `--format junit` para qualquer CI que leia JUnit.
 
 ## Servidor MCP
 
-Cada comando vira uma tool `structcraft_<comando>`, para o Claude (ou outro agente) analisar a estrutura, investigar e simular refatorações. O argumento depois do `main.js` é a pasta padrão das análises.
+Cada comando vira uma tool `structcraft_<comando>`, para o Claude (ou outro agente) analisar a estrutura, investigar e simular refatorações.
 
-Claude Desktop (`claude_desktop_config.json`):
+O jeito mais fácil de configurar é deixar o StructCraft gerar o trecho com os caminhos certos da sua máquina:
+
+- **App desktop:** botão **Usar no Claude**, no topo da interface, com opção de copiar.
+- **Terminal:** `structcraft mcp-config <pasta-do-workspace>`.
+
+O resultado é algo assim (Claude Desktop → Configurações → Desenvolvedor → Editar configuração, dentro de `mcpServers`):
 
 ```json
 {
   "mcpServers": {
     "structcraft": {
-      "command": "node",
-      "args": ["/caminho/para/structcraft/dist/mcp/main.js", "/caminho/para/o/workspace"]
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": ["<caminho do structcraft>\\main.mjs", "mcp", "C:\\caminho\\do\\workspace"]
     }
   }
 }
 ```
 
-Claude Code:
-
-```bash
-claude mcp add structcraft -- node /caminho/para/structcraft/dist/mcp/main.js /caminho/para/o/workspace
-```
+Para o Claude Code, o mesmo comando mostra a linha `claude mcp add ...` pronta. O servidor também roda direto com `structcraft mcp <pasta>`.
 
 ## App desktop
 

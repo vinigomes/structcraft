@@ -1,6 +1,6 @@
 {
   "name": "structcraft",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Análise de estrutura e arquitetura de código: matriz de dependências, ciclos, camadas e simulação de refatoração.",
   "license": "MIT OR Apache-2.0",
   "author": "Vinícius Roggia Gomes",
