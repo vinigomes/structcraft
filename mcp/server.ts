@@ -12,7 +12,19 @@ export function toolName(commandName: string): string {
 
 /** Cria o servidor MCP expondo cada comando do registro como uma tool. */
 export function createMcpServer(registry: CommandRegistry, cwd: string): McpServer {
-  const server = new McpServer({ name: TOOL_NAME, version: TOOL_VERSION });
+  const server = new McpServer(
+    { name: TOOL_NAME, version: TOOL_VERSION },
+    {
+      instructions: [
+        `StructCraft analisa a estrutura de código TypeScript/JavaScript. Workspace padrão: ${cwd}.`,
+        'Sem "path", as tools analisam o workspace padrão; passe "path" (absoluto ou relativo a ele) para outro repo ou pasta.',
+        'IDs de nó seguem "<repo>:<caminho>", ex.: "lize-api:src/governance". Use structcraft_tree para descobrir IDs.',
+        'Fluxo sugerido: structcraft_scan (visão geral) → structcraft_cycles e structcraft_rules_check (problemas) →',
+        'structcraft_deps / structcraft_matrix (investigar) → structcraft_simulate (testar uma refatoração antes de propor).',
+        'Cada chamada reanalisa o código; em workspaces grandes, rode structcraft_scan uma vez e passe "model" com o modelPath devolvido.',
+      ].join(' '),
+    },
+  );
 
   for (const command of registry.list()) {
     server.registerTool(

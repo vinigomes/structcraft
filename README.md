@@ -134,14 +134,25 @@ Também há `--format junit` para qualquer CI que leia JUnit.
 
 ## Servidor MCP
 
-Cada comando vira uma tool `structcraft_<comando>`, para agentes analisarem e verificarem a estrutura:
+Cada comando vira uma tool `structcraft_<comando>`, para o Claude (ou outro agente) analisar a estrutura, investigar e simular refatorações. O argumento depois do `main.js` é a pasta padrão das análises.
+
+Claude Desktop (`claude_desktop_config.json`):
 
 ```json
 {
   "mcpServers": {
-    "structcraft": { "command": "node", "args": ["/caminho/para/structcraft/dist/mcp/main.js"] }
+    "structcraft": {
+      "command": "node",
+      "args": ["/caminho/para/structcraft/dist/mcp/main.js", "/caminho/para/o/workspace"]
+    }
   }
 }
+```
+
+Claude Code:
+
+```bash
+claude mcp add structcraft -- node /caminho/para/structcraft/dist/mcp/main.js /caminho/para/o/workspace
 ```
 
 ## App desktop
