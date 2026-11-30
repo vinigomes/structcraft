@@ -93,7 +93,15 @@ fn cli_command(handle: &AppHandle) -> Command {
 }
 
 fn start_backend(handle: &AppHandle, target: &PathBuf) -> Result<(Child, String), String> {
-    let mut child = cli_command(handle)
+    let mut command = cli_command(handle);
+    // No Windows, um app gráfico que inicia um programa de console abre uma janela preta do node.exe.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = command
         .arg("ui")
         .arg(target)
         .args(["--port", "0", "--no-open", "--exit-with-stdin"])
