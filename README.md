@@ -2,7 +2,7 @@
 
 Ferramenta de análise de estrutura e arquitetura de código. Lê o projeto TypeScript/JavaScript, monta o grafo de dependências hierárquico (repo → pastas → arquivos) e mostra onde a estrutura dói: ciclos em qualquer nível, dependências que violam as camadas e pastas complexas demais. Dá para simular uma refatoração antes de mexer no código e barrar regressões no CI.
 
-Começa pelo ecossistema TypeScript (Node/Express e Angular), com suporte específico a injeção de dependência por decorators (`@predialize/modular`), aliases do `tsconfig` e do `module-alias`, barris (`index.ts`), git submodules e workspaces com vários repositórios.
+Começa pelo ecossistema TypeScript (Node/Express e Angular), com suporte específico a injeção de dependência declarada em decorators (`@Bootstrap`, `@Component({ injects })`, `Router.module`), aliases do `tsconfig` e do `module-alias`, barris (`index.ts`), git submodules e workspaces com vários repositórios.
 
 > **Status:** alpha. Funciona de ponta a ponta (CLI, MCP, interface, relatório, gate de CI e app desktop), mas a API e o formato do `structcraft.yml` ainda podem mudar.
 
@@ -63,18 +63,18 @@ No modo `ui`, clique em `arquivo:linha` para abrir no VS Code (`code -g`; troque
 | `ui`                        | Interface num servidor local                                         |
 | `commands`                  | Lista os comandos e seus schemas                                     |
 
-IDs de item seguem o formato `<repo>:<caminho>`, por exemplo `portal-api:src/modules/instance`. Os comandos que analisam aceitam `--model .structcraft/model.json` para reaproveitar uma varredura.
+IDs de item seguem o formato `<repo>:<caminho>`, por exemplo `api:src/modules/pedidos`. Os comandos que analisam aceitam `--model .structcraft/model.json` para reaproveitar uma varredura.
 
 ## Configuração (`structcraft.yml`)
 
 Opcional. Sem ele, a ferramenta analisa a pasta como um repo único e usa camadas padrão (`router → controller → service/handlers → dao/schema`).
 
 ```yaml
-workspace: predialize
+workspace: minha-empresa
 repos: # vários repos locais no mesmo modelo
-  - path: ../portal-api
-  - path: ../portal-admin
-internalPackages: ['@predialize/*']
+  - path: ../api
+  - path: ../admin
+internalPackages: ['@minha-empresa/*']
 submodules: resolve # resolve | boundary | ignore
 exclude: ['**/*.spec.ts']
 

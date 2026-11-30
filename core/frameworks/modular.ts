@@ -10,7 +10,7 @@ import {
 import type { ExtractContext, FrameworkExtractor, RawEdge } from './types.js';
 
 /**
- * Padrão de DI por decorators do `@predialize/modular` (e similares):
+ * Padrão de DI por decorators de pacotes `*/modular` (ex.: `@empresa/modular`):
  * `@Bootstrap({ provides, imports })`, `@Component({ injects })`, `Router.module([{ resolver, children, middlewares }])`.
  * As dependências vêm dos decorators, não dos tipos do construtor (que muitas vezes nem existem).
  */

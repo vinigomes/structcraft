@@ -1,6 +1,6 @@
 # StructCraft — Especificação (v0.1)
 
-> Nome provisório. Ferramenta desktop/CLI de análise de estrutura e arquitetura de código, inspirada na experiência de uso do Structure101 (2010–2015), reimplementada em clean-room e focada inicialmente na stack TypeScript da Predialize.
+> Nome provisório. Ferramenta desktop/CLI de análise de estrutura e arquitetura de código, inspirada na experiência de uso do Structure101 (2010–2015), reimplementada em clean-room e focada inicialmente em bases TypeScript (Node/Express e Angular).
 
 ---
 
@@ -34,18 +34,18 @@ Dar ao time uma forma visual e verificável de responder:
 
 ## 3. Stack-alvo da primeira versão (o que vamos analisar)
 
-Levantado nos repositórios da Predialize (ex.: `platform/applications/portal/api` e `/admin`):
+Padrões comuns em bases TypeScript de backend e frontend que a v1 precisa entender:
 
-| Aspecto                    | Realidade encontrada                                                                                                                       | Implicação para o analisador                                                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend                    | Node ≥18, TypeScript 4.5, Express, `commonjs`                                                                                              | Parsear TS/JS, `import` **e** `require()`                                                                                                                         |
-| Aliases                    | `tsconfig.paths` (`@services`, `@utils/*`, `@config`, `@shared/*`) **e** `module-alias` no `package.json` (`_moduleAliases`)               | Resolver ambos; divergência entre eles é um achado a reportar                                                                                                     |
-| DI interna                 | `@predialize/modular`: `@Bootstrap({ provides, imports })`, `@Component({ injects: [...] })`, `Router.module([...{ resolver, children }])` | Dependências declaradas nos decorators contam como arestas, mesmo sem tipo no construtor (ex.: `constructor(private app, private database)` injetado por posição) |
-| Código compartilhado       | `src/shared` é **git submodule** (`modules/backend/api/shared`)                                                                            | Submodule vira um nó "externo-interno" próprio, com fronteira explícita                                                                                           |
-| Pacotes internos           | `@predialize/modular`, `@predialize/ui`, `@predialize/feature-gate`                                                                        | Tratados como dependências de primeira classe (não "node_modules genérico")                                                                                       |
-| Frontend                   | Angular 15, Angular Material, RxJS                                                                                                         | NgModule `imports/declarations/providers`, injeção por construtor tipado, `loadChildren` lazy                                                                     |
-| Organização                | Monorepo lógico espalhado em muitos repos GitLab (`platform/applications/*`, `modules/backend/api/services/*`, `modules/frontend/*`)       | Suporte a **workspace multi-repo** (seção 5.3)                                                                                                                    |
-| Estrutura típica de módulo | `modules/<nome>/{router,controller,service,dao,schema}.ts` + `handlers/`                                                                   | Base para as regras de camadas padrão (seção 6.5)                                                                                                                 |
+| Aspecto                    | Padrão típico                                                                                                                            | Implicação para o analisador                                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend                    | Node, TypeScript, Express, `commonjs`                                                                                                    | Parsear TS/JS, `import` **e** `require()`                                                                                                                         |
+| Aliases                    | `tsconfig.paths` (`@services`, `@utils/*`, `@shared/*`…) **e** `module-alias` no `package.json` (`_moduleAliases`)                       | Resolver ambos; divergência entre eles é um achado a reportar                                                                                                     |
+| DI por decorators          | Pacotes `*/modular`: `@Bootstrap({ provides, imports })`, `@Component({ injects: [...] })`, `Router.module([...{ resolver, children }])` | Dependências declaradas nos decorators contam como arestas, mesmo sem tipo no construtor (ex.: `constructor(private app, private database)` injetado por posição) |
+| Código compartilhado       | `src/shared` como **git submodule**                                                                                                      | Submodule vira um nó próprio, com fronteira explícita                                                                                                             |
+| Pacotes internos           | Pacotes com escopo da organização (`@empresa/ui`, `@empresa/core`…)                                                                      | Tratados como dependências de primeira classe (não "node_modules genérico")                                                                                       |
+| Frontend                   | Angular, Angular Material, RxJS                                                                                                          | NgModule `imports/declarations/providers`, injeção por construtor tipado, `loadChildren` lazy                                                                     |
+| Organização                | Sistema espalhado em vários repositórios                                                                                                 | Suporte a **workspace multi-repo** (seção 5.3)                                                                                                                    |
+| Estrutura típica de módulo | `modules/<nome>/{router,controller,service,dao,schema}.ts` + `handlers/`                                                                 | Base para as regras de camadas padrão (seção 6.5)                                                                                                                 |
 
 ---
 
@@ -74,7 +74,7 @@ descoberta de arquivos → parse (ts-morph) → extração de dependências → 
 type NodeKind = 'workspace' | 'repo' | 'submodule' | 'package' | 'folder' | 'file' | 'symbol';
 
 interface Node {
-  id: string; // estável: "repo:portal-api/src/modules/instance/service.ts#PortalInstanceService"
+  id: string; // estável: "api:src/modules/pedidos/service.ts#PedidoService"
   kind: NodeKind;
   name: string;
   parent?: string;
@@ -142,17 +142,17 @@ v1 entrega:
 `structcraft.yml` pode declarar vários repos locais:
 
 ```yaml
-workspace: predialize
+workspace: minha-empresa
 repos:
-  - path: ../portal-api
-  - path: ../portal-admin
-  - path: ../warranties-api
-internalPackages: ['@predialize/*']
+  - path: ../api
+  - path: ../admin
+  - path: ../billing-api
+internalPackages: ['@minha-empresa/*']
 submodules: resolve # resolve | boundary | ignore
 ```
 
 - Submodules: `resolve` analisa o conteúdo; `boundary` só registra o nó; `ignore` descarta.
-- Pacotes `@predialize/*` instalados em `node_modules` são ligados ao repo de origem quando ele estiver no workspace.
+- Pacotes internos (ex.: `@minha-empresa/*`) instalados em `node_modules` são ligados ao repo de origem quando ele estiver no workspace.
 
 ### 5.4 Segurança na ingestão
 
@@ -210,7 +210,7 @@ rules:
 strict: false # true = proíbe também pular camadas
 ```
 
-Saída: lista de violações com arquivo:linha e tipo de aresta. As regras padrão acima refletem a estrutura `router → controller → service/handlers → dao/schema` observada no repo do Portal.
+Saída: lista de violações com arquivo:linha e tipo de aresta. As regras padrão acima refletem a estrutura comum `router → controller → service/handlers → dao/schema`.
 
 ### 6.6 Simulação (what-if)
 
@@ -261,7 +261,7 @@ Todos com `--json`. Todos expostos como tools no servidor MCP com o mesmo nome (
 
 ## 9. Requisitos não funcionais
 
-- `scan` do repo Portal API (≈ centenas de arquivos) < 10 s a frio, < 2 s incremental.
+- `scan` de um repo com centenas de arquivos < 10 s a frio, < 2 s incremental.
 - Workspace de 15 repos / 5.000 arquivos < 90 s a frio.
 - Matriz 5.000×5.000 navegável a 60 fps (virtualização + Canvas/WebGL).
 - Funciona offline, sem telemetria, sem conta.
@@ -271,14 +271,14 @@ Todos com `--json`. Todos expostos como tools no servidor MCP com o mesmo nome (
 
 ## 10. Marcos
 
-| Marco                                      | Entrega                                                                           | Critério de aceite                                                                                                                                                                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **M0** — Fundação                          | Repo, registro de comandos, CLI, MCP, fixtures de teste                           | `structcraft --help` e MCP listam comandos; CI verde                                                                                                                                                                              |
-| **M1** — Extração TS                       | Parser + resolução `paths`/`module-alias`/barris + submodule + extrator `modular` | No Portal API: `@Component({ injects })` do `PortalInstanceController` gera 3 arestas `di-inject`; `@shared/*` resolve para o submodule; `alias-mismatch` detecta `@providers`, que existe em `_moduleAliases` mas não em `paths` |
-| **M2** — Análises                          | Agregação, ciclos, levelização, excesso, regras                                   | Fixtures com ciclos conhecidos detectados 100%; violações das regras padrão listadas com arquivo:linha                                                                                                                            |
-| **M3** — UI v1                             | Tauri com Matriz + painel de achados + drill-down                                 | Abre workspace, navega Matriz, clica célula e abre arquivo no VS Code                                                                                                                                                             |
-| **M4** — Mapa Nivelado + Camadas + Angular | Visões 2 e 4, extrator `angular`                                                  | Portal Admin analisado com NgModules e injeções                                                                                                                                                                                   |
-| **M5** — Simulação + CI                    | What-if, baseline, `check`, saída GitLab                                          | MR com nova violação falha no pipeline; MR sem regressão passa                                                                                                                                                                    |
+| Marco                                      | Entrega                                                                           | Critério de aceite                                                                                                                                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **M0** — Fundação                          | Repo, registro de comandos, CLI, MCP, fixtures de teste                           | `structcraft --help` e MCP listam comandos; CI verde                                                                                                                                               |
+| **M1** — Extração TS                       | Parser + resolução `paths`/`module-alias`/barris + submodule + extrator `modular` | No fixture `modular-di`: `@Component({ injects })` gera arestas `di-inject`; `@shared/*` resolve via `paths`; no fixture `aliases`, `alias-mismatch` detecta alias presente só em `_moduleAliases` |
+| **M2** — Análises                          | Agregação, ciclos, levelização, excesso, regras                                   | Fixtures com ciclos conhecidos detectados 100%; violações das regras padrão listadas com arquivo:linha                                                                                             |
+| **M3** — UI v1                             | Tauri com Matriz + painel de achados + drill-down                                 | Abre workspace, navega Matriz, clica célula e abre arquivo no VS Code                                                                                                                              |
+| **M4** — Mapa Nivelado + Camadas + Angular | Visões 2 e 4, extrator `angular`                                                  | Fixture `angular-basic` analisado com NgModules, injeções e rotas lazy                                                                                                                             |
+| **M5** — Simulação + CI                    | What-if, baseline, `check`, saída GitLab                                          | MR com nova violação falha no pipeline; MR sem regressão passa                                                                                                                                     |
 
 ---
 
@@ -291,7 +291,7 @@ Todos com `--json`. Todos expostos como tools no servidor MCP com o mesmo nome (
 - `fixtures/angular-basic` — NgModule com lazy route.
 - Golden files: `model.json` e saída `--json` de cada comando versionados; qualquer diferença quebra o teste.
 
-> Código real da Predialize **não** entra no repositório da ferramenta; testes com repos reais rodam só localmente.
+> Código real de terceiros **não** entra no repositório da ferramenta; testes com repos reais rodam só localmente.
 
 ---
 
@@ -300,4 +300,4 @@ Todos com `--json`. Todos expostos como tools no servidor MCP com o mesmo nome (
 1. ~~Svelte ou React no front do Tauri?~~ **Decidido:** React + Vite, com a Matriz em Canvas virtualizado (3.900 linhas a ~60 fps no teste com 3.600 arquivos). A mesma interface serve o `ui`, o relatório e o app Tauri.
 2. ~~`type-only` conta para ciclo por padrão?~~ **Decidido:** não (`analysis.typeOnlyInCycles: false`); a matriz mostra essas arestas, com filtro.
 3. ~~Granularidade padrão da UI: arquivo ou símbolo?~~ **Decidido:** arquivo. Na simulação, "extrair" move arquivos para uma pasta nova; extração de símbolos fica para quando houver granularidade de símbolo.
-4. ~~Ferramenta interna da Predialize ou projeto pessoal open source?~~ **Decidido (28/11/2026):** projeto pessoal open source, licença dupla MIT OR Apache-2.0, em `github.com/vinigomes/structcraft`.
+4. ~~Ferramenta interna ou projeto open source?~~ **Decidido (28/11/2026):** projeto open source, licença dupla MIT OR Apache-2.0, em `github.com/vinigomes/structcraft`.

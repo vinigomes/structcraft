@@ -9,7 +9,7 @@ StructCraft é uma ferramenta de análise de estrutura/arquitetura de código (M
 ## Regras inegociáveis
 
 1. **Clean-room.** Nunca baixe, descompile ou consulte binários/código do Structure101. Não use os nomes "Structure101", "LSM", "XS" nem a identidade visual dele. Conceitos genéricos (DSM, levelização, SCC) são livres.
-2. **Sem código real da Predialize no repo.** Fixtures são sintéticas. Repos reais só são lidos em execução local, fora do controle de versão.
+2. **Sem código real de terceiros no repo.** Fixtures são sintéticas. Repos reais só são lidos em execução local, fora do controle de versão.
 3. **Nunca exponha credenciais.** Toda URL lida de `.gitmodules`, `.npmrc`, `package.json` ou remotes git passa por `redactUrl()` antes de ir para log, modelo, saída de comando, relatório ou mensagem de commit.
 4. **Determinismo.** Mesma entrada → mesma saída byte a byte. Ordene coleções por ID antes de serializar.
 5. **Todo recurso é um comando.** Nada de lógica só na UI ou só no CLI: implemente em `core/commands`, registre, e CLI/MCP/UI consomem.
@@ -57,7 +57,7 @@ tests/
 
 ## Particularidades da stack analisada (ver SPEC §3)
 
-- `@predialize/modular`: dependências vêm dos decorators (`injects`, `provides`, `imports`, `children`, `resolver`), muitas vezes **sem tipo** no construtor. Extraia do decorator, não do construtor.
+- DI por decorators (pacotes `*/modular`, extrator `modular`): dependências vêm dos decorators (`injects`, `provides`, `imports`, `children`, `resolver`), muitas vezes **sem tipo** no construtor. Extraia do decorator, não do construtor.
 - Aliases existem em dois lugares (`tsconfig.paths` e `_moduleAliases`); resolva os dois e reporte divergência.
 - `src/shared` costuma ser git submodule: trate como nó `submodule`.
 

@@ -18,7 +18,7 @@ export function createMcpServer(registry: CommandRegistry, cwd: string): McpServ
       instructions: [
         `StructCraft analisa a estrutura de código TypeScript/JavaScript. Workspace padrão: ${cwd}.`,
         'Sem "path", as tools analisam o workspace padrão; passe "path" (absoluto ou relativo a ele) para outro repo ou pasta.',
-        'IDs de nó seguem "<repo>:<caminho>", ex.: "lize-api:src/governance". Use structcraft_tree para descobrir IDs.',
+        'IDs de nó seguem "<repo>:<caminho>", ex.: "api:src/billing". Use structcraft_tree para descobrir IDs.',
         'Fluxo sugerido: structcraft_scan (visão geral) → structcraft_cycles e structcraft_rules_check (problemas) →',
         'structcraft_deps / structcraft_matrix (investigar) → structcraft_simulate (testar uma refatoração antes de propor).',
         'Cada chamada reanalisa o código; em workspaces grandes, rode structcraft_scan uma vez e passe "model" com o modelPath devolvido.',
