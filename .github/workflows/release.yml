@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag existente para (re)gerar os instaladores
+        description: Versão a publicar (ex.: v0.0.1). Criada a partir do commit atual se não existir.
         required: true
 
 permissions:
@@ -26,8 +26,6 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.TAG }}
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -49,6 +47,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
           name: StructCraft ${{ env.TAG }}
           draft: false
           prerelease: true
