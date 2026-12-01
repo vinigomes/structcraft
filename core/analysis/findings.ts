@@ -31,6 +31,8 @@ export function structuralFindings(h: Hierarchy, config: StructcraftConfig | und
   }
 
   for (const v of checkRules(h, effectiveRules(config))) {
+    // Avisos não barram o gate; e ciclos de regras "noCycles" já entram acima como achados "cycle".
+    if (v.severity !== 'error' || v.cycle) continue;
     const loc = v.locations[0];
     out.push({
       key: violationKey(v),
