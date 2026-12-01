@@ -36,7 +36,7 @@
     "verify": "npm run lint && npm run typecheck && npm test",
     "build:app": "vite build --config app/vite.config.ts",
     "dev:app": "vite --config app/vite.config.ts",
-    "prepublishOnly": "npm run verify && npm run build",
+    "prepublishOnly": "npm run build && npm run verify",
     "build:bundle": "node scripts/build-bundle.mjs",
     "tauri": "tauri",
     "build:site": "node scripts/build-site.mjs"
