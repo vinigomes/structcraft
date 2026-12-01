@@ -1,10 +1,12 @@
 {
+  "errors": 3,
   "layers": [
     "entrada",
     "controle",
     "aplicação",
     "dados"
   ],
+  "passed": false,
   "usingDefaults": false,
   "violations": [
     {
@@ -20,6 +22,7 @@
       ],
       "message": "módulos se comunicam só por contratos em shared",
       "rule": "forbid:0",
+      "severity": "error",
       "to": "layers:src/modules/order/service.ts"
     },
     {
@@ -37,6 +40,7 @@
       ],
       "message": "Camada \"dados\" não pode depender da camada superior \"controle\"",
       "rule": "layer:dados>controle",
+      "severity": "error",
       "to": "layers:src/modules/order/controller.ts"
     },
     {
@@ -52,7 +56,9 @@
       ],
       "message": "shared não pode depender de módulos",
       "rule": "forbid:1",
+      "severity": "error",
       "to": "layers:src/modules/order/service.ts"
     }
-  ]
+  ],
+  "warnings": 0
 }

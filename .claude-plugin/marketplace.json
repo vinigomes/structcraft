@@ -1,0 +1,23 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "structcraft",
+  "owner": {
+    "name": "Vinícius Roggia Gomes",
+    "url": "https://github.com/vinigomes"
+  },
+  "metadata": {
+    "description": "Plugins do StructCraft para o Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "structcraft",
+      "source": "./integrations/claude-code",
+      "description": "Análise de estrutura e arquitetura de código TypeScript/JavaScript: matriz de dependências, ciclos, camadas e simulação de refatoração.",
+      "category": "development",
+      "homepage": "https://vinigomes.github.io/structcraft/",
+      "repository": "https://github.com/vinigomes/structcraft",
+      "license": "MIT OR Apache-2.0",
+      "keywords": ["architecture", "dependencies", "dsm", "cycles", "typescript", "mcp"]
+    }
+  ]
+}

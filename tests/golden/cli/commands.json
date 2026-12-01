@@ -383,6 +383,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "failOn": {
+            "default": "error",
+            "description": "Severidade mínima que faz o comando sair com código 1 (padrão: error)",
+            "enum": [
+              "error",
+              "warning",
+              "never"
+            ],
+            "type": "string"
+          },
           "model": {
             "description": "model.json salvo por \"scan\" (evita varrer de novo)",
             "type": "string"
@@ -394,12 +404,13 @@
           }
         },
         "required": [
-          "path"
+          "path",
+          "failOn"
         ],
         "type": "object"
       },
       "name": "rules-check",
-      "summary": "Verifica as regras de arquitetura (camadas e dependências proibidas)"
+      "summary": "Verifica as regras de arquitetura (camadas, dependências proibidas e ciclos proibidos)"
     },
     {
       "inputSchema": {

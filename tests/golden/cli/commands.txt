@@ -9,7 +9,7 @@ levels         Levelização dos filhos de um nó (base embaixo, consumidores em
 matrix         Matriz de dependências (DSM) entre os filhos de um nó, em ordem levelizada
 mcp-config     Mostra como conectar o servidor MCP do StructCraft ao Claude Desktop ou ao Claude Code
 report         Gera um relatório HTML autocontido e interativo (matriz, mapa, achados), que funciona offline
-rules-check    Verifica as regras de arquitetura (camadas e dependências proibidas)
+rules-check    Verifica as regras de arquitetura (camadas, dependências proibidas e ciclos proibidos)
 scan           Analisa o workspace/repo e grava o modelo em .structcraft/model.json
 simulate       Aplica ações virtuais (mover, renomear, mesclar, extrair, cortar) e mostra o antes/depois
 tree           Lista a hierarquia (repo → pastas → arquivos) com contagem de arquivos e linhas

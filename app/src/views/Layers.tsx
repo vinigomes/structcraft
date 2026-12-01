@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import type { Hierarchy } from '../../../core/analysis/hierarchy.js';
-import { layerIndex, type RuleSet, type Violation } from '../../../core/analysis/rules.js';
+import { layerIndex, layerVerdict, type RuleSet, type Violation } from '../../../core/analysis/rules.js';
 import { strataColor } from '../lib/derive.js';
 
 interface Props {
@@ -35,11 +35,11 @@ export function Layers({ h, ruleSet, usingDefaults, violations, onSelectViolatio
       const key = `${a}>${b}`;
       const f = flows.get(key) ?? { from: a, to: b, weight: 0, bad: 0 };
       f.weight += e.weight;
-      if (b < a || (ruleSet.strict && b > a + 1)) f.bad += e.weight;
+      if (!layerVerdict(a, b, ruleSet).allowed) f.bad += e.weight;
       flows.set(key, f);
     }
     return { files, flows: [...flows.values()] };
-  }, [h, layers, ruleSet.strict]);
+  }, [h, layers, ruleSet]);
 
   const layerViolations = violations.filter((v) => v.rule.startsWith('layer'));
   const otherViolations = violations.filter((v) => !v.rule.startsWith('layer'));
