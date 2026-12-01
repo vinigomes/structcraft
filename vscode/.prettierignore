@@ -1,0 +1,5 @@
+dist/
+media/
+node_modules/
+*.vsix
+LICENSE-*

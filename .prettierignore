@@ -5,4 +5,5 @@ tests/golden
 package-lock.json
 app/src-tauri/target
 app/src-tauri/gen
+vscode/media/app.html
 schema/structcraft.schema.json
