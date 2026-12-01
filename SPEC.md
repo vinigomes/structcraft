@@ -235,6 +235,14 @@ Referência completa e contrato da saída JSON: `docs/regras-de-arquitetura.md`.
 - `structcraft check` falha (exit ≠ 0) apenas com **regressões** em relação ao baseline: novo ciclo, nova violação, excesso acima do limite.
 - Saída em JUnit XML e Code Quality JSON do GitLab para aparecer no MR.
 
+### 6.8 Evolução ao longo dos commits
+
+- `structcraft history` mede uma amostra de commits do git (linha principal, `--first-parent`): até `--max` commits espaçados por igual na faixa (`--range`, `--since`), sempre com o primeiro e o último.
+- Métricas por commit: arquivos, dependências entre arquivos, ciclos, itens em ciclos, maior ciclo, violações e excesso (total e máximo), com os mesmos filtros de `cycles`, `rules-check` e `excess`.
+- Por padrão aplica o `structcraft.yml` atual a todos os commits (comparação igual com igual); `--config commit` usa o de cada commit.
+- O repositório do usuário não é alterado: cada commit é materializado numa pasta temporária com índice próprio (`GIT_INDEX_FILE` + `read-tree`). Commits com a mesma árvore na pasta analisada reaproveitam as métricas, e o cache fica em `.structcraft/history.json` (invalidado quando a configuração ou o cálculo mudam).
+- A série vai para o payload da UI e aparece na visão **Evolução** (`ui`, `report` e `history --out`).
+
 ---
 
 ## 7. Visões (UI)
@@ -245,6 +253,7 @@ Referência completa e contrato da saída JSON: `docs/regras-de-arquitetura.md`.
 4. **Diagrama de Camadas** — camadas da 6.5 com contagem de violações entre elas.
 5. **Painel de achados** — ciclos, violações, excesso, alias-mismatch, credenciais; ordenável e exportável.
 6. **Modo simulação** — mesma UI, com faixa indicando "modelo virtual" e painel de ações desfazíveis.
+7. **Evolução** — um gráfico por métrica ao longo dos commits e tabela com o que melhorou ou piorou em cada um (seção 6.8).
 
 Interações obrigatórias: busca por nome (Ctrl+K), expandir/colapsar por nível, filtro por tipo de aresta, abrir arquivo no VS Code (`code -g arquivo:linha`).
 
@@ -265,6 +274,7 @@ Interações obrigatórias: busca por nome (Ctrl+K), expandir/colapsar por níve
 | `simulate <ações.json>`   | Aplica ações virtuais e retorna diff              |
 | `baseline save` / `check` | Gate de CI                                        |
 | `report`                  | Relatório HTML autocontido                        |
+| `history`                 | Métricas ao longo dos commits do git              |
 
 Todos com `--json`. Todos expostos como tools no servidor MCP com o mesmo nome (`structcraft_scan`, …).
 

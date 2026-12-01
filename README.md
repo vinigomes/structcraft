@@ -42,6 +42,7 @@ structcraft scan ../meu-repo        # resumo + grava .structcraft/model.json
 structcraft cycles ../meu-repo      # ciclos e onde cortar
 structcraft rules-check ../meu-repo # regras de arquitetura (sai com 1 se houver erro)
 structcraft report ../meu-repo      # HTML interativo, autocontido, funciona offline
+structcraft history ../meu-repo     # como a estrutura evoluiu ao longo dos commits
 ```
 
 Todo comando aceita `--json` (saída determinística) e `--help`.
@@ -55,6 +56,7 @@ Todo comando aceita `--json` (saída determinística) e `--help`.
 - **Vizinhança**: quem usa o item selecionado e do que ele depende.
 - **Camadas**: as camadas do `structcraft.yml`, com as dependências permitidas e as violações.
 - **Achados**: ciclos (com o corte sugerido), violações, excesso de complexidade e problemas da extração.
+- **Evolução**: ciclos, violações, excesso e tamanho commit a commit, com o que melhorou e o que piorou. Aparece depois de rodar `structcraft history` (veja abaixo).
 - **Simulação**: mova, renomeie, mescle, extraia ou corte dependências num modelo virtual e veja ciclos, violações e excesso antes e depois. Exporte o plano em Markdown e JSON.
 
 No modo `ui`, clique em `arquivo:linha` para abrir no VS Code (`code -g`; troque com `STRUCTCRAFT_EDITOR`). Busca rápida com `Ctrl+K`.
@@ -78,10 +80,28 @@ No modo `ui`, clique em `arquivo:linha` para abrir no VS Code (`code -g`; troque
 | `check`                     | Gate de CI: falha só com regressões em relação ao baseline           |
 | `compare --base <pasta>`    | Compara com outra versão (base do PR) e lista o que piorou           |
 | `report`                    | Relatório HTML autocontido                                           |
+| `history`                   | Evolução das métricas ao longo dos commits do git                    |
 | `ui`                        | Interface num servidor local                                         |
 | `commands`                  | Lista os comandos e seus schemas                                     |
 
 IDs de item seguem o formato `<repo>:<caminho>`, por exemplo `api:src/modules/pedidos`. Os comandos que analisam aceitam `--model .structcraft/model.json` para reaproveitar uma varredura.
+
+## Evolução ao longo dos commits
+
+`structcraft history` responde se a arquitetura está melhorando: analisa uma amostra de commits do git e mostra, commit a commit, ciclos, itens em ciclos, maior ciclo, violações, excesso de complexidade, arquivos e dependências.
+
+```bash
+structcraft history ../meu-repo                        # até 20 commits espalhados pela história de HEAD
+structcraft history ../meu-repo --max 50 --since 2026-01-01
+structcraft history ../meu-repo --range v1.0..main     # só um intervalo
+structcraft history ../meu-repo --out evolucao.html    # interface aberta na aba Evolução
+```
+
+- **Amostra**: segue a linha principal (`--first-parent`, cada merge é um ponto) e escolhe até `--max` commits espaçados por igual, sempre com o primeiro e o último.
+- **Regras**: por padrão o `structcraft.yml` de hoje vale para todos os commits, para comparar igual com igual. `--config commit` usa o de cada commit.
+- **Rapidez**: cada commit é extraído numa pasta temporária com um índice próprio do git; o seu repositório, branch e working tree não são tocados. Commits em que a pasta analisada não mudou reaproveitam o resultado, e as métricas ficam em `.structcraft/history.json`, então a próxima execução só analisa commits novos (`--no-cache` desliga). Esse arquivo é cache local: deixe-o no `.gitignore`.
+- **Interface**: depois de um `history`, o `structcraft ui` e o `structcraft report` mostram a aba **Evolução** com a última série.
+- **CI**: em clone raso só há parte do histórico; use `fetch-depth: 0` no `actions/checkout`. O workspace precisa estar inteiro num único repositório git.
 
 ## Configuração (`structcraft.yml`)
 

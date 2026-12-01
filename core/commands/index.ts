@@ -4,6 +4,7 @@ import { compareCommand } from './compare.js';
 import { cyclesCommand } from './cycles.js';
 import { depsCommand } from './deps.js';
 import { excessCommand } from './excess.js';
+import { historyCommand } from './history.js';
 import { levelsCommand } from './levels.js';
 import { matrixCommand } from './matrix.js';
 import { mcpConfigCommand } from './mcp-config.js';
@@ -38,6 +39,7 @@ export function createRegistry(): CommandRegistry {
     .register(simulateCommand)
     .register(baselineSaveCommand)
     .register(checkCommand)
+    .register(historyCommand)
     .register(compareCommand)
     .register(reportCommand)
     .register(mcpConfigCommand);

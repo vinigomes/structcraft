@@ -268,6 +268,63 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "cache": {
+            "default": true,
+            "description": "Reaproveita e grava métricas em .structcraft/history.json",
+            "type": "boolean"
+          },
+          "config": {
+            "default": "current",
+            "description": "Regras usadas em cada commit: current = o structcraft.yml de hoje em todos (compara igual com igual); commit = o de cada commit",
+            "enum": [
+              "current",
+              "commit"
+            ],
+            "type": "string"
+          },
+          "max": {
+            "default": 20,
+            "description": "Máximo de commits analisados, espaçados por igual na faixa (sempre inclui o primeiro e o último)",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "out": {
+            "description": "Grava também a interface HTML aberta na aba Evolução",
+            "type": "string"
+          },
+          "path": {
+            "default": ".",
+            "description": "Pasta do repo ou workspace (com structcraft.yml), ou o próprio structcraft.yml",
+            "type": "string"
+          },
+          "range": {
+            "default": "HEAD",
+            "description": "Commits a analisar: ref ou intervalo do git (ex.: HEAD, main, v1.0..HEAD)",
+            "type": "string"
+          },
+          "since": {
+            "description": "Só commits a partir desta data (ex.: 2026-01-01, \"3 months ago\")",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "range",
+          "max",
+          "config",
+          "cache"
+        ],
+        "type": "object"
+      },
+      "name": "history",
+      "summary": "Evolução da estrutura ao longo dos commits do git: ciclos, violações, excesso e tamanho, commit a commit"
+    },
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
           "model": {
             "description": "model.json salvo por \"scan\" (evita varrer de novo)",
             "type": "string"
@@ -376,7 +433,7 @@
         "type": "object"
       },
       "name": "report",
-      "summary": "Gera um relatório HTML autocontido e interativo (matriz, mapa, achados), que funciona offline"
+      "summary": "Gera um relatório HTML autocontido e interativo (matriz, mapa, achados, evolução), que funciona offline"
     },
     {
       "inputSchema": {
