@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schema/structcraft.schema.json
+workspace: rules-graph
+layers: # com mayDependOn, cada camada diz explicitamente de quem pode depender
+  - name: ui
+    match: ['src/ui/**']
+    mayDependOn: [application, domain]
+  - name: infra
+    match: ['src/infra/**']
+    mayDependOn: [application, domain]
+  - name: application
+    match: ['src/application/**']
+    mayDependOn: [domain]
+  - name: domain
+    match: ['src/domain/**']
+    mayDependOn: []
+rules:
+  - id: dominio-sem-ciclos
+    noCycles: 'src/domain/**'
+    reason: o domínio precisa ser acíclico
+  - id: ui-sem-legado
+    forbid: { from: 'src/ui/**', to: 'src/legacy/**' }
+    severity: warning
+    reason: telas novas não devem usar o código legado
