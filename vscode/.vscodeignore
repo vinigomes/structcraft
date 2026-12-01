@@ -1,0 +1,11 @@
+**
+!dist/extension.js
+!dist/worker.js
+!media/app.html
+!media/icon.png
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE.md
+!LICENSE-MIT
+!LICENSE-APACHE

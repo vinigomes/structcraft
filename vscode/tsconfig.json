@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node", "vscode"],
+    "typeRoots": ["./node_modules/@types", "../node_modules/@types"],
+    "noEmit": true,
+    "declaration": false,
+    "rootDir": ".."
+  },
+  "include": ["src", "test", "vitest.config.mts"],
+  "exclude": ["node_modules", "dist"]
+}

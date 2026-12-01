@@ -19,7 +19,8 @@ async function run(argv: string[]) {
   return { code, stdout, stderr };
 }
 
-const CASES: [string, string[]][] = [
+/** [golden, argv, código de saída esperado (padrão 0)] */
+const CASES: [string, string[], number?][] = [
   ['scan-workspace', ['scan', 'fixtures/workspace', '--no-save', '--json']],
   ['tree-modular-di', ['tree', 'fixtures/modular-di', '--json']],
   [
@@ -30,15 +31,16 @@ const CASES: [string, string[]][] = [
   ['cycles-minimal', ['cycles', 'fixtures/minimal-cycle', '--json']],
   ['levels-layers-order', ['levels', 'fixtures/layers', '--node', 'layers:src/modules/order', '--json']],
   ['excess-minimal', ['excess', 'fixtures/minimal-cycle', '--json']],
-  ['rules-layers', ['rules-check', 'fixtures/layers', '--json']],
+  ['rules-layers', ['rules-check', 'fixtures/layers', '--json'], 1],
+  ['rules-graph', ['rules-check', 'fixtures/rules-graph', '--json'], 1],
 ];
 
 describe('comandos sobre fixtures (golden)', () => {
-  for (const [name, argv] of CASES) {
+  for (const [name, argv, expectedCode = 0] of CASES) {
     it(`${argv.slice(0, 2).join(' ')} → ${name}`, async () => {
       const { code, stdout, stderr } = await run(argv);
       expect(stderr).toBe('');
-      expect(code).toBe(0);
+      expect(code).toBe(expectedCode);
       expectGolden(`commands/${name}.json`, stdout);
     });
   }

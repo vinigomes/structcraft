@@ -212,6 +212,17 @@ strict: false # true = proíbe também pular camadas
 
 Saída: lista de violações com arquivo:linha e tipo de aresta. As regras padrão acima refletem a estrutura comum `router → controller → service/handlers → dao/schema`.
 
+Extensões, todas opcionais e compatíveis com o formato acima:
+
+- `layers[].mayDependOn: [nomes]` — lista explícita de camadas permitidas para a camada; substitui a regra de ordem para ela (`[]` isola a camada).
+- `rules[].noCycles: glob | [globs]` — proíbe ciclos cujos membros estejam todos no escopo.
+- `rules[].id` — chave estável da violação (`forbid:<id>`, `no-cycles:<id>`) no lugar do índice.
+- `rules[].severity: error | warning` — `warning` aparece no `rules-check`, na UI e no MCP, mas não falha o `rules-check` (padrão `--fail-on error`) nem entra no baseline.
+- Camadas e regras recusam chaves desconhecidas; nomes de camada e ids devem ser únicos; `mayDependOn` só aceita camadas declaradas.
+- JSON Schema gerado do schema zod em `schema/structcraft.schema.json`.
+
+Referência completa e contrato da saída JSON: `docs/regras-de-arquitetura.md`.
+
 ### 6.6 Simulação (what-if)
 
 - Ações sobre um **modelo virtual**: mover nó, renomear, extrair símbolos para novo arquivo/pasta, mesclar pastas.
@@ -259,7 +270,7 @@ Interações obrigatórias: busca por nome (Ctrl+K), expandir/colapsar por níve
 | `cycles [nó]`             | Ciclos por nível                                  |
 | `levels <nó>`             | Levelização dos filhos                            |
 | `excess`                  | Ranking de excesso                                |
-| `rules check`             | Violações das regras                              |
+| `rules-check`             | Violações das regras (sai com 1 se houver erro)   |
 | `simulate <ações.json>`   | Aplica ações virtuais e retorna diff              |
 | `baseline save` / `check` | Gate de CI                                        |
 | `report`                  | Relatório HTML autocontido                        |
@@ -299,6 +310,7 @@ Todos com `--json`. Todos expostos como tools no servidor MCP com o mesmo nome (
 - `fixtures/modular-di` — réplica sintética (sem código real) do padrão `@Bootstrap`/`@Component`/`Router.module`.
 - `fixtures/submodule` — submodule com URL contendo credencial falsa (teste de redaction).
 - `fixtures/angular-basic` — NgModule com lazy route.
+- `fixtures/rules-graph` — camadas com `mayDependOn`, regra `noCycles` com escopo e regra com `severity: warning`.
 - Golden files: `model.json` e saída `--json` de cada comando versionados; qualquer diferença quebra o teste.
 
 > Código real de terceiros **não** entra no repositório da ferramenta; testes com repos reais rodam só localmente.

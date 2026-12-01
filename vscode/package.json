@@ -1,0 +1,134 @@
+{
+  "name": "structcraft",
+  "displayName": "StructCraft",
+  "description": "Estrutura e arquitetura do código no editor: ciclos e violações de camadas como avisos, e a matriz de dependências num painel.",
+  "version": "0.1.0",
+  "publisher": "vinigomes",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "Vinícius Roggia Gomes",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vinigomes/structcraft.git",
+    "directory": "vscode"
+  },
+  "homepage": "https://vinigomes.github.io/structcraft/",
+  "bugs": {
+    "url": "https://github.com/vinigomes/structcraft/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Linters",
+    "Visualization"
+  ],
+  "keywords": [
+    "architecture",
+    "dependency-structure-matrix",
+    "dsm",
+    "cycles",
+    "typescript",
+    "static-analysis"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:structcraft.yml",
+    "workspaceContains:structcraft.yaml",
+    "workspaceContains:tsconfig.json",
+    "workspaceContains:jsconfig.json"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "structcraft.analyze",
+        "title": "Analisar estrutura do workspace",
+        "category": "StructCraft",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "structcraft.openStructure",
+        "title": "Abrir matriz de estrutura",
+        "category": "StructCraft",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "structcraft.clearDiagnostics",
+        "title": "Limpar avisos",
+        "category": "StructCraft"
+      }
+    ],
+    "configuration": {
+      "title": "StructCraft",
+      "properties": {
+        "structcraft.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "Pasta do repo/workspace ou o próprio `structcraft.yml`, relativo à pasta aberta. Vazio analisa a própria pasta."
+        },
+        "structcraft.analyzeOnOpen": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Analisa ao abrir uma pasta com tsconfig.json, jsconfig.json ou structcraft.yml."
+        },
+        "structcraft.analyzeOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Reanalisa ao salvar arquivos JS/TS ou de configuração."
+        },
+        "structcraft.severity.cycles": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "information",
+            "hint"
+          ],
+          "default": "warning",
+          "scope": "resource",
+          "description": "Gravidade do aviso nas dependências que fecham ciclos (cortes sugeridos)."
+        },
+        "structcraft.severity.rules": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "information",
+            "hint"
+          ],
+          "default": "warning",
+          "scope": "resource",
+          "description": "Gravidade do aviso nas violações de camadas e dependências proibidas."
+        },
+        "structcraft.showExtractionFindings": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Mostra também achados da extração com local no código (erro de parse, credencial em .gitmodules etc.)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "verify": "npm run lint && npm run typecheck && npm test",
+    "package": "vsce package --no-dependencies --out structcraft.vsix",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "^4.1.1"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "structcraft": {
+      "command": "npx",
+      "args": ["-y", "structcraft@latest", "mcp"]
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { aggregateChildren, aggregateVisible } from '../../core/analysis/aggregate.js';
 import { allCycles, feedbackOrder, stronglyConnected } from '../../core/analysis/cycles.js';
 import { computeExcess } from '../../core/analysis/excess.js';
+import { structuralFindings } from '../../core/analysis/findings.js';
 import { matchGlob } from '../../core/analysis/glob.js';
 import { Hierarchy } from '../../core/analysis/hierarchy.js';
 import { levelize } from '../../core/analysis/levels.js';
@@ -178,5 +179,62 @@ describe('regras', () => {
     const rules = { ...effectiveRules(workspace.config), strict: true };
     const skips = checkRules(new Hierarchy(model), rules).filter((v) => v.rule.startsWith('layer-skip'));
     expect(skips).toEqual([]);
+  });
+
+  it('regras sem severidade declarada são erros', () => {
+    const { model, workspace } = scanWorkspace(join(FIXTURES_DIR, 'layers'));
+    const violations = checkRules(new Hierarchy(model), effectiveRules(workspace.config));
+    expect(violations.every((v) => v.severity === 'error')).toBe(true);
+  });
+});
+
+describe('regras: mayDependOn, noCycles, severidade e id', () => {
+  const { model, workspace } = scanWorkspace(join(FIXTURES_DIR, 'rules-graph'));
+  const h = new Hierarchy(model);
+  const violations = checkRules(h, effectiveRules(workspace.config));
+  const short = (id: string) => id.split(':')[1];
+
+  it('encontra exatamente as violações esperadas no fixture rules-graph', () => {
+    expect(violations.map((v) => [v.rule, v.severity, short(v.from), short(v.to)])).toEqual([
+      ['layer:domain>application', 'error', 'src/domain/customer.ts', 'src/application/place-order.ts'],
+      ['no-cycles:dominio-sem-ciclos', 'error', 'src/domain/order.ts', 'src/domain/money.ts'],
+      ['layer:ui>infra', 'error', 'src/ui/order-page.ts', 'src/infra/order-repository.ts'],
+      ['forbid:ui-sem-legado', 'warning', 'src/ui/order-page.ts', 'src/legacy/format.ts'],
+    ]);
+  });
+
+  it('mayDependOn vale mesmo para camada abaixo na ordem (ui → infra)', () => {
+    const v = violations.find((x) => x.rule === 'layer:ui>infra');
+    expect(v?.message).toBe('Camada "ui" não pode depender de "infra" (permitidas: application, domain)');
+  });
+
+  it('noCycles traz os membros do ciclo e ignora ciclos fora do escopo', () => {
+    const cycles = violations.filter((v) => v.rule.startsWith('no-cycles'));
+    expect(cycles.map((v) => v.cycle?.map(short))).toEqual([['src/domain/money.ts', 'src/domain/order.ts']]);
+    expect(violations.some((v) => v.from.includes('legacy/'))).toBe(false);
+  });
+
+  it('noCycles "**" pega todos os ciclos, inclusive o do legado', () => {
+    const rules = effectiveRules({ ...workspace.config, rules: [{ noCycles: '**', severity: 'warning' }] });
+    const found = checkRules(h, rules).filter((v) => v.cycle);
+    expect(found.every((v) => v.rule === 'no-cycles:0' && v.severity === 'warning')).toBe(true);
+    expect(found.some((v) => v.from.includes('legacy/'))).toBe(true);
+    expect(found.some((v) => v.from.includes('domain/'))).toBe(true);
+  });
+
+  it('sem mayDependOn, vale a ordem das camadas', () => {
+    const layers = (workspace.config.layers ?? []).map(({ name, match }) => ({ name, match }));
+    const rules = effectiveRules({ ...workspace.config, layers, rules: [] });
+    const found = checkRules(h, rules).map((v) => v.rule);
+    expect(found).toContain('layer:domain>application');
+    expect(found).not.toContain('layer:ui>infra');
+  });
+
+  it('o gate de CI ignora avisos e não duplica ciclos já contados', () => {
+    const keys = structuralFindings(h, workspace.config).map((f) => f.key);
+    expect(keys.filter((k) => k.startsWith('rule:'))).toEqual([
+      'rule:layer:domain>application:rules-graph:src/domain/customer.ts>rules-graph:src/application/place-order.ts',
+      'rule:layer:ui>infra:rules-graph:src/ui/order-page.ts>rules-graph:src/infra/order-repository.ts',
+    ]);
   });
 });
