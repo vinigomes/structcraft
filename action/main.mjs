@@ -2,7 +2,7 @@
 // Sem dependências: só Node 22+, git e a API REST do GitHub (fetch nativo).
 import { spawnSync } from 'node:child_process';
 import console from 'node:console';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import process from 'node:process';
@@ -56,6 +56,14 @@ function readEvent() {
 }
 
 /** Resolve a base para um SHA presente no clone, buscando no remoto se precisar (checkout raso). */
+function canonical(p) {
+  try {
+    return realpathSync.native(resolve(p));
+  } catch {
+    return resolve(p);
+  }
+}
+
 function resolveBase(root, ref) {
   const local = git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { check: false });
   if (local.status === 0) return local.stdout.trim();
@@ -157,8 +165,10 @@ async function main() {
     throw new Error('max-items precisa ser um inteiro positivo');
 
   const workspace = env['GITHUB_WORKSPACE'] || process.cwd();
-  const root = git(workspace, ['rev-parse', '--show-toplevel']).stdout.trim();
-  const target = resolve(workspace, input('PATH', '.'));
+  // No Windows o git devolve C:/... e o runner pode usar nomes curtos (RUNNER~1):
+  // compara os caminhos canônicos.
+  const root = canonical(git(workspace, ['rev-parse', '--show-toplevel']).stdout.trim());
+  const target = canonical(resolve(workspace, input('PATH', '.')));
   const relPath = relative(root, target).split('\\').join('/');
   if (relPath.startsWith('..') || isAbsolute(relPath))
     throw new Error(`path fora do repositório: ${input('PATH')}`);
