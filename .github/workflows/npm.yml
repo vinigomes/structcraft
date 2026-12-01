@@ -1,6 +1,9 @@
 name: npm
 
-# Publica o pacote no npm (npx structcraft). Requer o segredo NPM_TOKEN.
+# Publica uma nova versão no npm por trusted publishing (OIDC), sem token salvo.
+# Pré-requisito: a 1ª versão já publicada à mão e, em npmjs.com → pacote →
+# Settings → Trusted publishing, o publisher GitHub Actions apontando para
+# vinigomes/structcraft e o arquivo npm.yml.
 on:
   workflow_dispatch:
 
@@ -15,10 +18,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest
       - run: npm ci
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish --access public
