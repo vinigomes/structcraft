@@ -1,0 +1,64 @@
+name: Extensão VS Code
+
+on:
+  push:
+    branches: [main]
+    paths: ['vscode/**', 'core/**', 'app/**', 'package-lock.json', '.github/workflows/vscode.yml']
+  pull_request:
+    paths: ['vscode/**', 'core/**', 'app/**', 'package-lock.json', '.github/workflows/vscode.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publicar no Visual Studio Marketplace (precisa do segredo VSCE_PAT)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  extension:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: vscode
+      - run: npm run build
+        working-directory: vscode
+      - run: npm run verify
+        working-directory: vscode
+      - run: npm run package
+        working-directory: vscode
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: structcraft-vsix
+          path: vscode/structcraft.vsix
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: extension
+    runs-on: ubuntu-latest
+    environment: marketplace
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: vscode
+      - run: npx vsce publish --no-dependencies
+        working-directory: vscode
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
