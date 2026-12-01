@@ -1,0 +1,71 @@
+name: StructCraft PR check
+description: Compara a estrutura do código entre a base e o PR, comenta o que piorou e pode barrar ciclos novos.
+author: Vinícius Roggia Gomes
+branding:
+  icon: grid
+  color: blue
+
+inputs:
+  path:
+    description: Pasta do repo ou workspace a analisar (com structcraft.yml, se houver), relativa à raiz do repositório.
+    default: '.'
+  base-ref:
+    description: Commit, branch ou tag da base. Padrão no pull_request é o commit da branch de destino; no push, o commit anterior.
+    default: ''
+  fail-on:
+    description: 'Quando falhar o check: none, cycles (ciclo novo ou maior), violations (ciclo ou violação de regra nova) ou regressions (inclui excesso de complexidade).'
+    default: none
+  comment:
+    description: Comenta o relatório no PR, atualizando sempre o mesmo comentário (true/false).
+    default: 'true'
+  github-token:
+    description: Token para comentar no PR. Precisa de pull-requests write (ou issues write).
+    default: ${{ github.token }}
+  max-items:
+    description: Máximo de itens por lista no comentário.
+    default: '20'
+  structcraft-version:
+    description: Versão do pacote structcraft no npm. Vazio usa a mesma versão desta Action; "source" compila a partir do código da Action.
+    default: ''
+  node-version:
+    description: Versão do Node instalada para rodar o StructCraft (22 ou mais nova). Vazio usa o Node que já estiver no runner.
+    default: '22'
+
+outputs:
+  passed:
+    description: '"true" se não houver piora que conte para fail-on.'
+    value: ${{ steps.run.outputs.passed }}
+  new-cycles:
+    description: Ciclos novos ou que cresceram.
+    value: ${{ steps.run.outputs.new-cycles }}
+  new-violations:
+    description: Violações de regra novas.
+    value: ${{ steps.run.outputs.new-violations }}
+  worse-excess:
+    description: Pastas cujo excesso de complexidade piorou.
+    value: ${{ steps.run.outputs.worse-excess }}
+  new-dependencies:
+    description: Dependências novas entre pastas.
+    value: ${{ steps.run.outputs.new-dependencies }}
+  report:
+    description: Caminho do relatório em Markdown.
+    value: ${{ steps.run.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.node-version != ''
+      uses: actions/setup-node@v5
+      with:
+        node-version: ${{ inputs.node-version }}
+    - id: run
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/action/main.mjs"
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_BASE_REF: ${{ inputs.base-ref }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_MAX_ITEMS: ${{ inputs.max-items }}
+        INPUT_STRUCTCRAFT_VERSION: ${{ inputs.structcraft-version }}

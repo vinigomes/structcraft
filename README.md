@@ -76,6 +76,7 @@ No modo `ui`, clique em `arquivo:linha` para abrir no VS Code (`code -g`; troque
 | `simulate --actions <json>` | Antes/depois de ações virtuais e plano em Markdown                   |
 | `baseline-save`             | Grava o estado atual como baseline                                   |
 | `check`                     | Gate de CI: falha só com regressões em relação ao baseline           |
+| `compare --base <pasta>`    | Compara com outra versão (base do PR) e lista o que piorou           |
 | `report`                    | Relatório HTML autocontido                                           |
 | `ui`                        | Interface num servidor local                                         |
 | `commands`                  | Lista os comandos e seus schemas                                     |
@@ -148,6 +149,47 @@ GitHub Actions (anotações no PR):
 ```
 
 Também há `--format junit` para qualquer CI que leia JUnit.
+
+## GitHub Action (comentário no PR)
+
+A Action compara a estrutura da branch de destino com a do PR, sem precisar de baseline, e comenta no PR o que piorou: ciclos novos ou que cresceram, violações de regra novas, pastas com excesso maior, dependências novas entre pastas e pacotes externos novos. O comentário é atualizado a cada push, em vez de duplicar, e as linhas que criaram ciclos ou violações aparecem anotadas no diff.
+
+```yaml
+name: Estrutura
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write # para comentar
+
+jobs:
+  structcraft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: vinigomes/structcraft@v0
+        with:
+          fail-on: cycles # none | cycles | violations | regressions
+```
+
+| Entrada               | Padrão             | O que faz                                                                                              |
+| --------------------- | ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `path`                | `.`                | Pasta do repo ou workspace (com `structcraft.yml`)                                                     |
+| `fail-on`             | `none`             | Falha o check com `cycles` (ciclo novo ou maior), `violations` (+ regras) ou `regressions` (+ excesso) |
+| `comment`             | `true`             | Comenta no PR (com `false`, o relatório fica só no resumo do job)                                      |
+| `base-ref`            | base do PR         | Commit, branch ou tag para comparar; no `push`, o commit anterior                                      |
+| `max-items`           | `20`               | Itens por lista no comentário                                                                          |
+| `structcraft-version` | a versão da Action | Versão do pacote no npm; `source` compila a partir do código da Action                                 |
+| `node-version`        | `22`               | Node instalado para rodar (vazio usa o do runner)                                                      |
+
+Saídas: `passed`, `new-cycles`, `new-violations`, `worse-excess`, `new-dependencies` e `report` (caminho do Markdown). As duas versões são julgadas com o `structcraft.yml` do PR, então mudar as regras no próprio PR não gera falsos alarmes. Em PRs vindos de fork o token não pode comentar: a Action avisa e deixa o relatório no resumo do job.
+
+A mesma comparação roda fora do GitHub:
+
+```bash
+git worktree add ../base origin/main
+structcraft compare . --base ../base --format markdown --fail-on cycles
+```
 
 ## Servidor MCP
 

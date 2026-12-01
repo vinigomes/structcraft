@@ -1,0 +1,18 @@
+name: Estrutura do PR
+
+# Roda a própria Action do StructCraft (action.yml) nos PRs deste repositório.
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  structcraft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./
+        with:
+          structcraft-version: source # compila a versão do próprio PR
+          fail-on: cycles
