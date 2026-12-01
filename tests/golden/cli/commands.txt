@@ -1,6 +1,7 @@
 baseline-save  Grava o estado atual (ciclos, violações, excesso) como baseline para o gate de CI
 check          Gate de CI: falha só se houver regressão em relação ao baseline
 commands       Lista os comandos disponíveis e seus schemas de entrada
+compare        Compara a estrutura com outra versão do código (ex.: a base de um PR) e lista o que piorou
 cycles         Ciclos (emaranhados) em todos os níveis, com sugestão de arestas para cortar
 deps           Dependências e dependentes de um nó (arquivo, pasta ou repo)
 excess         Ranking de excesso de complexidade por pasta/repo (onde a estrutura mais dói)
