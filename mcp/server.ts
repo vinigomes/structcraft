@@ -5,6 +5,18 @@ import { redactUrl } from '../core/security/redact.js';
 import { stableStringify } from '../core/serialize.js';
 import { TOOL_NAME, TOOL_VERSION } from '../core/version.js';
 
+/** Comandos que gravam arquivos no workspace (modelo, relatório, baseline); os demais só leem. */
+const WRITING_COMMANDS = new Set(['scan', 'report', 'baseline-save']);
+
+/**
+ * Dicas para o cliente MCP: o ChatGPT, por exemplo, pede confirmação a cada chamada de tool que
+ * não se declara somente leitura.
+ */
+export function toolAnnotations(commandName: string) {
+  const writes = WRITING_COMMANDS.has(commandName);
+  return { readOnlyHint: !writes, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+}
+
 /** Nome da tool MCP para um comando: `structcraft_<nome com _>`. */
 export function toolName(commandName: string): string {
   return `${TOOL_NAME}_${commandName.replace(/-/g, '_')}`;
@@ -33,6 +45,7 @@ export function createMcpServer(registry: CommandRegistry, cwd: string): McpServ
         title: command.name,
         description: command.summary,
         inputSchema: command.input,
+        annotations: toolAnnotations(command.name),
       },
       async (args: unknown) => {
         try {

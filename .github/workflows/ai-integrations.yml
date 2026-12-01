@@ -1,0 +1,70 @@
+name: Integrações de IA
+
+# - Tag de versão (v*): gera a extensão do Claude Desktop (.mcpb) e anexa à release.
+# - Manual (Run workflow): publica o server.json no registro oficial de MCP. Publique antes a
+#   mesma versão no npm (workflow "npm"): o registro confere o "mcpName" do pacote publicado.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: 'Publicar o server.json no registro oficial de MCP'
+        type: boolean
+        default: false
+
+jobs:
+  mcpb:
+    name: Extensão do Claude Desktop (.mcpb)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:mcpb
+      - name: Anexa à release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          fail_on_unmatched_files: true
+          files: dist/structcraft-*.mcpb
+
+  registry:
+    name: Registro oficial de MCP
+    if: github.event_name == 'workflow_dispatch' && inputs.registry
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Confere versões
+        run: |
+          pkg=$(jq -r .version package.json)
+          test "$(jq -r .version server.json)" = "$pkg"
+          test "$(npm view "structcraft@$pkg" mcpName)" = "$(jq -r .name server.json)"
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Baixa e verifica o mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish

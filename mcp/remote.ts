@@ -28,6 +28,14 @@ const REMOTE_COMMANDS = [
 /** Campos que apontariam para o sistema de arquivos do servidor: removidos do schema remoto. */
 const LOCAL_FIELDS = ['path', 'model', 'save', 'out', 'actionsFile', 'baseline'];
 
+/** No modo online nada é gravado: todas as tools só leem (e buscam o repo no GitHub). */
+const REMOTE_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+};
+
 const repoField = z
   .string()
   .describe(
@@ -65,7 +73,12 @@ export function createRemoteMcpServer({ registry, analyzer, publicUrl }: RemoteM
 
     server.registerTool(
       toolName(name),
-      { title: name, description: `${command.summary} (repositório público do GitHub)`, inputSchema: input },
+      {
+        title: name,
+        description: `${command.summary} (repositório público do GitHub)`,
+        inputSchema: input,
+        annotations: REMOTE_ANNOTATIONS,
+      },
       async (args: Record<string, unknown>) => {
         try {
           const { repo, ...rest } = args;
@@ -96,6 +109,7 @@ export function createRemoteMcpServer({ registry, analyzer, publicUrl }: RemoteM
       description:
         'Link da interface interativa (matriz, mapa nivelado, achados, simulação) para um repositório público',
       inputSchema: z.object({ repo: repoField }),
+      annotations: REMOTE_ANNOTATIONS,
     },
     async (args: { repo: string }) => {
       try {

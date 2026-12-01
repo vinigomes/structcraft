@@ -175,9 +175,47 @@ Também há `--format junit` para qualquer CI que leia JUnit.
 
 ## Servidor MCP
 
-Cada comando vira uma tool `structcraft_<comando>`, para o Claude (ou outro agente) analisar a estrutura, investigar e simular refatorações.
+Cada comando vira uma tool `structcraft_<comando>`, para o Claude, o ChatGPT ou outro agente analisar a estrutura, investigar e simular refatorações.
 
-O jeito mais fácil de configurar é deixar o StructCraft gerar o trecho com os caminhos certos da sua máquina:
+| Onde                | Como conectar                                                                      | Código analisado                 |
+| ------------------- | ---------------------------------------------------------------------------------- | -------------------------------- |
+| **Claude Code**     | plugin `structcraft` (abaixo)                                                      | o projeto aberto, na sua máquina |
+| **Claude Desktop**  | extensão de um clique (`.mcpb`)                                                    | a pasta que você escolher        |
+| **ChatGPT**         | conector com a URL do MCP online                                                   | repositórios públicos do GitHub  |
+| **Outros clientes** | registro oficial de MCP (`io.github.vinigomes/structcraft`) ou configuração manual | os dois                          |
+
+### Claude Code (plugin)
+
+```
+/plugin marketplace add vinigomes/structcraft
+/plugin install structcraft@structcraft
+```
+
+O plugin traz o servidor MCP local (via `npx structcraft mcp`, na pasta do projeto), uma skill que ensina o Claude a usar as tools quando você pergunta sobre dependências, ciclos ou camadas, e o comando `/structcraft:revisar-arquitetura [pasta]`. Requer Node 22 ou mais novo. Detalhes em [`integrations/claude-code`](integrations/claude-code/README.md).
+
+### Claude Desktop (extensão de um clique)
+
+1. Baixe o `structcraft-<versão>.mcpb` nas [Releases](https://github.com/vinigomes/structcraft/releases).
+2. Dê dois cliques no arquivo (ou arraste para Configurações → Extensões) e clique em **Instalar**.
+3. Escolha a **Pasta do projeto** que o Claude vai analisar por padrão.
+
+A extensão leva o servidor inteiro num arquivo só e roda com o Node que o próprio Claude Desktop traz: não precisa instalar nada. Para gerar o `.mcpb` a partir do código: `npm run build && npm run build:mcpb` (sai em `dist/`).
+
+### ChatGPT (MCP online)
+
+O ChatGPT conecta servidores MCP remotos, então usa o MCP online, que analisa **repositórios públicos do GitHub**:
+
+1. No ChatGPT na web, abra **Plugins**, clique em **+** e escolha **Add custom MCP server**.
+2. Dê um nome (ex.: StructCraft) e, em **Server URL**, cole `https://structcraft.onrender.com/mcp`.
+3. Em autenticação, escolha **No authentication**.
+4. Confirme o aviso de risco (**I understand and want to continue**), clique em **Create as a plugin** e instale o plugin.
+5. Numa conversa, digite `@`, escolha o StructCraft e peça, por exemplo: "analise os ciclos de expressjs/express".
+
+As tools do modo online se declaram somente leitura, então o ChatGPT não pede confirmação a cada chamada. Em workspaces de empresa, o administrador pode precisar liberar servidores MCP personalizados. O serviço gratuito dorme quando fica parado: a primeira chamada pode levar um minuto.
+
+### Configuração manual (MCP local)
+
+Para outros clientes, ou para o Claude Desktop sem a extensão, deixe o StructCraft gerar o trecho com os caminhos certos da sua máquina:
 
 - **App desktop:** botão **Usar no Claude**, no topo da interface, com opção de copiar.
 - **Terminal:** `structcraft mcp-config <pasta-do-workspace>`.
@@ -195,16 +233,21 @@ O resultado é algo assim (Claude Desktop → Configurações → Desenvolvedor 
 }
 ```
 
-Para o Claude Code, o mesmo comando mostra a linha `claude mcp add ...` pronta. O servidor também roda direto com `structcraft mcp <pasta>`.
+Para o Claude Code, o mesmo comando mostra a linha `claude mcp add ...` pronta. O servidor também roda direto com `structcraft mcp <pasta>` ou `npx -y structcraft mcp <pasta>`.
 
 ### MCP online (repositórios públicos)
 
-O serviço online expõe o MCP por HTTP em `https://<seu-servico>/mcp` (Streamable HTTP, sem sessão e sem login). Cada tool recebe `repo` (`dono/repo` ou URL do GitHub) em vez de uma pasta, e `structcraft_open_ui` devolve o link da interface do repositório.
+O serviço online expõe o MCP por HTTP em `https://structcraft.onrender.com/mcp` (Streamable HTTP, sem sessão e sem login). Cada tool recebe `repo` (`dono/repo` ou URL do GitHub) em vez de uma pasta, e `structcraft_open_ui` devolve o link da interface do repositório.
 
-- **Claude (web/desktop):** Configurações → Conectores → Adicionar conector personalizado → cole a URL `/mcp`.
-- **Claude Code:** `claude mcp add --transport http structcraft https://<seu-servico>/mcp`.
+- **Claude (web/desktop):** Configurações → Conectores → Adicionar conector personalizado → cole a URL.
+- **Claude Code:** `claude mcp add --transport http structcraft https://structcraft.onrender.com/mcp`.
+- **ChatGPT:** veja acima.
 
-Para repositórios privados use o MCP local (acima): o online não tem acesso a eles, de propósito.
+Para repositórios privados use o MCP local: o online não tem acesso a eles, de propósito.
+
+### Registro oficial de MCP
+
+O `server.json` descreve o StructCraft para o [registro oficial de MCP](https://registry.modelcontextprotocol.io) (`io.github.vinigomes/structcraft`), com o pacote npm (local) e o MCP online. O `npm version` sincroniza a versão do `server.json`, da extensão e do plugin; depois de publicar a versão no npm, o workflow **Integrações de IA** (Run workflow → registro) publica no registro.
 
 ## Serviço online (hospedar)
 
