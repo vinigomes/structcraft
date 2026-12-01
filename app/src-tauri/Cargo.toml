@@ -1,6 +1,6 @@
 [package]
 name = "structcraft-desktop"
-version = "0.0.3"
+version = "0.0.4"
 description = "StructCraft — análise de estrutura e arquitetura de código"
 authors = ["Vinícius Roggia Gomes"]
 license = "MIT OR Apache-2.0"

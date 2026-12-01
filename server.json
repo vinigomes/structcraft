@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://vinigomes.github.io/structcraft/",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "structcraft",
-      "version": "0.0.3",
+      "version": "0.0.4",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

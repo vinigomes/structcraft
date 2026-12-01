@@ -3,7 +3,7 @@
   "manifest_version": "0.2",
   "name": "structcraft",
   "display_name": "StructCraft",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Estrutura e arquitetura de código TypeScript/JavaScript: dependências, ciclos, camadas e simulação de refatoração.",
   "long_description": "O StructCraft lê o projeto, monta o grafo de dependências hierárquico (repo → pastas → arquivos) e mostra onde a estrutura dói: ciclos em qualquer nível, dependências que violam as camadas e pastas complexas demais. O Claude pode investigar e simular uma refatoração antes de propor a mudança. A análise roda na sua máquina; nada do código é enviado para fora.",
   "author": {
@@ -23,7 +23,10 @@
     "entry_point": "server/index.mjs",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/server/index.mjs", "${user_config.workspace}"],
+      "args": [
+        "${__dirname}/server/index.mjs",
+        "${user_config.workspace}"
+      ],
       "env": {}
     }
   },
@@ -36,10 +39,21 @@
     }
   },
   "tools_generated": false,
-  "keywords": ["architecture", "dependencies", "dsm", "cycles", "typescript", "static-analysis"],
+  "keywords": [
+    "architecture",
+    "dependencies",
+    "dsm",
+    "cycles",
+    "typescript",
+    "static-analysis"
+  ],
   "license": "MIT OR Apache-2.0",
   "compatibility": {
-    "platforms": ["darwin", "win32", "linux"],
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
     "runtimes": {
       "node": ">=22.0.0"
     }

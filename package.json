@@ -1,6 +1,6 @@
 {
   "name": "structcraft",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Análise de estrutura e arquitetura de código: matriz de dependências, ciclos, camadas e simulação de refatoração.",
   "mcpName": "io.github.vinigomes/structcraft",
   "license": "MIT OR Apache-2.0",
