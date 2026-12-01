@@ -6,7 +6,7 @@
   "author": "Vinícius Roggia Gomes",
   "repository": {
     "type": "git",
-    "url": "https://github.com/vinigomes/structcraft.git"
+    "url": "git+https://github.com/vinigomes/structcraft.git"
   },
   "type": "module",
   "engines": {
