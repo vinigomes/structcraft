@@ -1,0 +1,18 @@
+# Blueprint do Render: New → Blueprint → escolha este repositório.
+# Plano gratuito: dorme após 15 min sem uso e acorda na próxima visita (até ~1 min).
+services:
+  - type: web
+    name: structcraft
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: STRUCTCRAFT_MAX_FILES
+        value: '2500'
+      - key: STRUCTCRAFT_MAX_MB
+        value: '80'
+      # Opcional: URL pública fixa (ex.: domínio próprio). Sem ela, é deduzida do pedido.
+      - key: STRUCTCRAFT_PUBLIC_URL
+        sync: false

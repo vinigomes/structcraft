@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.github
+app/src-tauri/target
+app/src-tauri/gen
+coverage
+.structcraft
+*.log

@@ -70,3 +70,20 @@ jobs:
       - run: npm ci && npm run build
       - run: cargo build --locked
         working-directory: app/src-tauri
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t structcraft-online .
+      - name: Smoke test do serviço online
+        run: |
+          docker run -d --name sc -p 10000:10000 structcraft-online
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:10000/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:10000/ | grep -q StructCraft
+          curl -fs -H 'x-structcraft: 1' 'http://127.0.0.1:10000/api/analyze?repo=tj/commander.js' | tee /tmp/r.json
+          grep -q '"files"' /tmp/r.json
+          curl -fs -X POST http://127.0.0.1:10000/mcp \
+            -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q structcraft_cycles
+          docker logs sc

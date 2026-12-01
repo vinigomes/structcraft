@@ -38,7 +38,8 @@
     "dev:app": "vite --config app/vite.config.ts",
     "prepublishOnly": "npm run verify && npm run build",
     "build:bundle": "node scripts/build-bundle.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:site": "node scripts/build-site.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -75,5 +76,9 @@
     "typescript",
     "static-analysis",
     "mcp"
-  ]
+  ],
+  "homepage": "https://vinigomes.github.io/structcraft/",
+  "bugs": {
+    "url": "https://github.com/vinigomes/structcraft/issues"
+  }
 }

@@ -6,9 +6,26 @@ Começa pelo ecossistema TypeScript (Node/Express e Angular), com suporte espec�
 
 > **Status:** alpha. Funciona de ponta a ponta (CLI, MCP, interface, relatório, gate de CI e app desktop), mas a API e o formato do `structcraft.yml` ainda podem mudar.
 
+## Três jeitos de usar
+
+| Jeito           | Para quem                                          | Como                                                                         |
+| --------------- | -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **Online**      | repositórios públicos do GitHub, sem instalar nada | cole `dono/repo` no site; ou conecte sua IA ao MCP online                    |
+| **Local (npm)** | repositórios privados, código da empresa, CI       | `npx structcraft ui .`                                                       |
+| **App desktop** | quem prefere janela própria                        | instalador nas [Releases](https://github.com/vinigomes/structcraft/releases) |
+
+O modo online só lê repositórios **públicos**, clonados sem histórico e descartados depois (fica um cache curto em memória). Para código privado, rode localmente: nada sai da sua máquina.
+
 ## Instalação
 
 Requer Node 22 ou mais novo.
+
+```bash
+npx structcraft ui .        # sem instalar
+npm i -g structcraft        # ou instala o comando `structcraft`
+```
+
+A partir do código-fonte:
 
 ```bash
 git clone https://github.com/vinigomes/structcraft && cd structcraft
@@ -155,6 +172,28 @@ O resultado é algo assim (Claude Desktop → Configurações → Desenvolvedor 
 ```
 
 Para o Claude Code, o mesmo comando mostra a linha `claude mcp add ...` pronta. O servidor também roda direto com `structcraft mcp <pasta>`.
+
+### MCP online (repositórios públicos)
+
+O serviço online expõe o MCP por HTTP em `https://<seu-servico>/mcp` (Streamable HTTP, sem sessão e sem login). Cada tool recebe `repo` (`dono/repo` ou URL do GitHub) em vez de uma pasta, e `structcraft_open_ui` devolve o link da interface do repositório.
+
+- **Claude (web/desktop):** Configurações → Conectores → Adicionar conector personalizado → cole a URL `/mcp`.
+- **Claude Code:** `claude mcp add --transport http structcraft https://<seu-servico>/mcp`.
+
+Para repositórios privados use o MCP local (acima): o online não tem acesso a eles, de propósito.
+
+## Serviço online (hospedar)
+
+`structcraft serve` sobe o site, a análise de repositórios públicos (`/r/<dono>/<repo>`) e o MCP (`/mcp`). O `Dockerfile` roda em qualquer host de containers; o `render.yaml` publica no plano gratuito do Render (New → Blueprint → este repositório).
+
+```bash
+structcraft serve --port 8080           # local
+docker build -t structcraft . && docker run -p 10000:10000 structcraft
+```
+
+Variáveis: `PORT`, `STRUCTCRAFT_PUBLIC_URL`, `STRUCTCRAFT_MAX_FILES` (2500 na imagem), `STRUCTCRAFT_MAX_MB` (80), `STRUCTCRAFT_CLONE_TIMEOUT_MS`, `STRUCTCRAFT_CACHE_SIZE`, `STRUCTCRAFT_CACHE_TTL_MS`. Há limite de 20 análises novas por IP por hora. O clone é raso, sem links simbólicos, hooks nem protocolos locais.
+
+A landing estática e uma demonstração vão para o GitHub Pages pelo workflow `Site` (`npm run build:site` gera em `site/`).
 
 ## App desktop
 

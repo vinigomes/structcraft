@@ -11,6 +11,7 @@ import { stableStringify } from '../core/serialize.js';
 import { TOOL_NAME, TOOL_VERSION } from '../core/version.js';
 import { coerceOption, optionsFromSchema } from './options.js';
 import { mcpSubcommand } from './mcp.js';
+import { serveSubcommand } from './serve.js';
 import { uiSubcommand } from './ui.js';
 
 export interface CliIO {
@@ -39,6 +40,9 @@ export function buildProgram(registry: CommandRegistry, io: CliIO, setExit: (cod
   }
   program.addCommand(
     uiSubcommand(io, setExit).configureOutput({ writeOut: io.stdout, writeErr: io.stderr }).exitOverride(),
+  );
+  program.addCommand(
+    serveSubcommand(io, setExit).configureOutput({ writeOut: io.stdout, writeErr: io.stderr }).exitOverride(),
   );
   program.addCommand(
     mcpSubcommand(io, registry, setExit)

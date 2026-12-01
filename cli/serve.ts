@@ -1,0 +1,311 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { Command, Option } from 'commander';
+
+import { createRegistry, type CommandRegistry } from '../core/commands/index.js';
+import {
+  parseRepo,
+  RemoteAnalyzer,
+  RemoteError,
+  type RemoteLimits,
+  type RepoRef,
+} from '../core/remote/github.js';
+import { buildPayload, renderAppHtml } from '../core/report/html.js';
+import { redactUrl } from '../core/security/redact.js';
+import { renderLanding, renderLoading } from '../core/site/landing.js';
+import { TOOL_VERSION } from '../core/version.js';
+import { createRemoteMcpServer } from '../mcp/remote.js';
+import type { CliIO } from './program.js';
+
+export const REPO_URL = 'https://github.com/vinigomes/structcraft';
+
+export interface ServeOptions {
+  port: number;
+  host: string;
+  /** URL pública (ex.: https://structcraft.onrender.com). Vazio = deduzida do pedido. */
+  publicUrl?: string;
+  demoUrl?: string;
+  limits?: RemoteLimits;
+  /** Só para testes: troca a origem dos clones. */
+  cloneUrl?: (ref: RepoRef) => string;
+  /** Análises novas (sem cache) por IP por hora. */
+  perIpPerHour?: number;
+}
+
+export interface RunningServer {
+  server: Server;
+  url: string;
+  analyzer: RemoteAnalyzer;
+  close(): Promise<void>;
+}
+
+/**
+ * Modo online: analisa repositórios PÚBLICOS do GitHub e expõe o MCP via Streamable HTTP em /mcp.
+ * Nunca lê caminhos locais informados pelo usuário; tudo passa por parseRepo().
+ */
+export async function startServe(options: ServeOptions): Promise<RunningServer> {
+  const registry: CommandRegistry = createRegistry();
+  const analyzer = new RemoteAnalyzer(options.limits, options.cloneUrl, options.cloneUrl !== undefined);
+  const limiter = new RateLimiter(options.perIpPerHour ?? 20, 60 * 60_000);
+
+  const server = createServer((req, res) => {
+    handle(req, res).catch((error: unknown) => {
+      if (!res.headersSent)
+        sendJson(res, 500, { error: redactUrl(error instanceof Error ? error.message : String(error)) });
+    });
+  });
+
+  const publicUrl = (req: IncomingMessage) => {
+    if (options.publicUrl) return options.publicUrl.replace(/\/$/, '');
+    const proto =
+      String(req.headers['x-forwarded-proto'] ?? 'http')
+        .split(',')[0]
+        ?.trim() ?? 'http';
+    return `${proto}://${req.headers.host ?? 'localhost'}`;
+  };
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<Sent | undefined> {
+    const url = new URL(req.url ?? '/', 'http://local');
+    const path = url.pathname;
+
+    if (path === '/health') return send(res, 200, 'text/plain; charset=utf-8', 'ok');
+
+    if (path === '/mcp') {
+      if (req.method !== 'POST') {
+        return sendJson(res, 405, {
+          jsonrpc: '2.0',
+          error: { code: -32000, message: 'Use POST (MCP Streamable HTTP, sem sessão)' },
+          id: null,
+        });
+      }
+      const body = JSON.parse(await readBody(req)) as unknown;
+      const mcp = createRemoteMcpServer({ registry, analyzer, publicUrl: publicUrl(req) });
+      // sem sessionIdGenerator = modo sem sessão (um servidor por pedido)
+      const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
+      res.on('close', () => {
+        void transport.close();
+        void mcp.close();
+      });
+      await mcp.connect(transport);
+      await transport.handleRequest(req, res, body);
+      return;
+    }
+
+    if (req.method !== 'GET') return sendJson(res, 405, { error: 'Método não permitido' });
+
+    if (path === '/' || path === '/index.html') {
+      return send(
+        res,
+        200,
+        'text/html; charset=utf-8',
+        renderLanding({
+          serviceUrl: publicUrl(req),
+          version: TOOL_VERSION,
+          repoUrl: REPO_URL,
+          ...(options.demoUrl ? { demoUrl: options.demoUrl } : {}),
+        }),
+      );
+    }
+
+    if (path === '/go') {
+      try {
+        const ref = parseRepo(url.searchParams.get('repo') ?? '');
+        return redirect(res, viewPath(ref));
+      } catch {
+        return redirect(res, '/');
+      }
+    }
+
+    if (path === '/api/analyze') {
+      if (req.headers['x-structcraft'] !== '1')
+        return sendJson(res, 403, { error: 'Cabeçalho x-structcraft ausente' });
+      let ref: RepoRef;
+      try {
+        ref = withRef(parseRepo(url.searchParams.get('repo') ?? ''), url.searchParams.get('ref'));
+      } catch (error) {
+        return sendJson(res, 400, { error: (error as Error).message });
+      }
+      if (!analyzer.cached(ref) && !limiter.take(clientIp(req))) {
+        return sendJson(res, 429, {
+          error:
+            'Limite de análises por hora atingido. Tente mais tarde ou rode localmente com "npx structcraft ui .".',
+        });
+      }
+      try {
+        const a = await analyzer.analyze(ref);
+        return sendJson(res, 200, {
+          repo: a.key,
+          commit: a.sha,
+          files: a.files,
+          edges: a.model.edges.length,
+        });
+      } catch (error) {
+        const status = error instanceof RemoteError ? error.status : 500;
+        return sendJson(res, status, { error: redactUrl((error as Error).message) });
+      }
+    }
+
+    const view = /^\/r\/([^/]+)\/([^/]+)\/?$/.exec(path);
+    if (view?.[1] && view[2]) {
+      let ref: RepoRef;
+      try {
+        ref = withRef(
+          parseRepo(`${decodeURIComponent(view[1])}/${decodeURIComponent(view[2])}`),
+          url.searchParams.get('ref'),
+        );
+      } catch {
+        return redirect(res, '/');
+      }
+      const hit = analyzer.cached(ref);
+      if (hit) {
+        const payload = buildPayload({ ...hit.model, workspace: hit.key }, hit.config, 'report');
+        return send(res, 200, 'text/html; charset=utf-8', renderAppHtml(payload));
+      }
+      const qs = new URLSearchParams({
+        repo: `${ref.owner}/${ref.repo}`,
+        ...(ref.ref ? { ref: ref.ref } : {}),
+      });
+      return send(
+        res,
+        200,
+        'text/html; charset=utf-8',
+        renderLoading(`${ref.owner}/${ref.repo}`, viewPath(ref), `/api/analyze?${qs.toString()}`),
+      );
+    }
+
+    return sendJson(res, 404, { error: 'Não encontrado' });
+  }
+
+  await new Promise<void>((ok) => server.listen(options.port, options.host, ok));
+  const address = server.address() as AddressInfo;
+  return {
+    server,
+    analyzer,
+    url: `http://${options.host === '0.0.0.0' ? '127.0.0.1' : options.host}:${address.port}/`,
+    close: () =>
+      new Promise<void>((ok) => {
+        analyzer.dispose();
+        server.close(() => {
+          ok();
+        });
+      }),
+  };
+}
+
+function withRef(ref: RepoRef, extra: string | null): RepoRef {
+  return extra ? parseRepo(`https://github.com/${ref.owner}/${ref.repo}/tree/${extra}`) : ref;
+}
+
+function viewPath(ref: RepoRef): string {
+  return `/r/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}${ref.ref ? `?ref=${encodeURIComponent(ref.ref)}` : ''}`;
+}
+
+function clientIp(req: IncomingMessage): string {
+  const fwd = String(req.headers['x-forwarded-for'] ?? '')
+    .split(',')[0]
+    ?.trim();
+  return fwd || req.socket.remoteAddress || 'desconhecido';
+}
+
+/** Janela deslizante simples por IP, em memória. */
+class RateLimiter {
+  private readonly hits = new Map<string, number[]>();
+  constructor(
+    private readonly max: number,
+    private readonly windowMs: number,
+  ) {}
+
+  take(key: string): boolean {
+    const now = Date.now();
+    const list = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
+    if (list.length >= this.max) {
+      this.hits.set(key, list);
+      return false;
+    }
+    list.push(now);
+    this.hits.set(key, list);
+    if (this.hits.size > 10_000) this.hits.clear();
+    return true;
+  }
+}
+
+/** Marca que a resposta foi enviada (permite `return send(...)` nos handlers). */
+type Sent = true;
+
+function send(res: ServerResponse, status: number, type: string, body: string): Sent {
+  res.writeHead(status, {
+    'content-type': type,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  });
+  res.end(body);
+  return true;
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): Sent {
+  return send(res, status, 'application/json; charset=utf-8', JSON.stringify(body));
+}
+
+function redirect(res: ServerResponse, location: string): Sent {
+  res.writeHead(302, { location, 'cache-control': 'no-store' });
+  res.end();
+  return true;
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((ok, fail) => {
+    let data = '';
+    req.setEncoding('utf8');
+    req.on('data', (chunk: string) => {
+      data += chunk;
+      if (data.length > 1_000_000) req.destroy(new Error('Corpo grande demais'));
+    });
+    req.on('end', () => {
+      ok(data || '{}');
+    });
+    req.on('error', fail);
+  });
+}
+
+/** `structcraft serve`: o serviço online (repos públicos + MCP remoto). */
+export function serveSubcommand(io: CliIO, setExit: (code: number) => void): Command {
+  return new Command('serve')
+    .description('Serviço online: analisa repositórios públicos do GitHub e expõe o MCP em /mcp')
+    .addOption(new Option('--port <port>', 'porta').default(process.env['PORT'] ?? '8080'))
+    .addOption(new Option('--host <host>', 'interface de rede').default('127.0.0.1'))
+    .addOption(
+      new Option('--public-url <url>', 'URL pública do serviço').default(
+        process.env['STRUCTCRAFT_PUBLIC_URL'] ?? '',
+      ),
+    )
+    .addOption(
+      new Option('--demo-url <url>', 'link para a demonstração').default(
+        process.env['STRUCTCRAFT_DEMO_URL'] ?? '',
+      ),
+    )
+    .action(async (opts: { port: string; host: string; publicUrl: string; demoUrl: string }) => {
+      try {
+        const running = await startServe({
+          port: Number(opts.port),
+          host: opts.host,
+          ...(opts.publicUrl ? { publicUrl: opts.publicUrl } : {}),
+          ...(opts.demoUrl ? { demoUrl: opts.demoUrl } : {}),
+        });
+        io.stdout(`StructCraft online em ${running.url} (MCP em ${running.url}mcp)\n`);
+        await new Promise<void>((done) => {
+          const stop = () => {
+            void running.close().then(done);
+          };
+          process.once('SIGINT', stop);
+          process.once('SIGTERM', stop);
+        });
+        setExit(0);
+      } catch (error) {
+        io.stderr(`Erro: ${redactUrl(error instanceof Error ? error.message : String(error))}\n`);
+        setExit(1);
+      }
+    });
+}

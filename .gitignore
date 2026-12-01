@@ -4,3 +4,4 @@ coverage/
 .structcraft/model.json
 *.log
 .DS_Store
+/site/
