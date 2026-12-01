@@ -30,6 +30,8 @@ function makeRepo(name: string, from: string, extra?: (dir: string) => void): vo
 }
 
 let running: RunningServer;
+/** No Windows sem Modo de Desenvolvedor não dá para criar links simbólicos (EPERM). */
+let canSymlink = true;
 const mcp = async (body: unknown) => {
   const res = await fetch(`${running.url}mcp`, {
     method: 'POST',
@@ -50,7 +52,11 @@ beforeAll(async () => {
   makeRepo('layers', join(FIXTURES_DIR, 'layers'), (dir) => {
     // link simbólico malicioso apontando para fora do repo: não pode ser seguido
     writeFileSync(SECRET_FILE, `export const segredo = '${SECRET}';\n`);
-    symlinkSync(SECRET_FILE, join(dir, 'src', 'leak.ts'));
+    try {
+      symlinkSync(SECRET_FILE, join(dir, 'src', 'leak.ts'));
+    } catch {
+      canSymlink = false;
+    }
   });
   makeRepo('vazio', join(FIXTURES_DIR, 'minimal-cycle', 'README.md').replace(/README\.md$/, ''), (dir) => {
     rmSync(join(dir, 'src'), { recursive: true, force: true });
@@ -65,7 +71,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await running.close();
+  // pode não existir se o beforeAll falhou
+  await (running as RunningServer | undefined)?.close();
   rmSync(work, { recursive: true, force: true });
 });
 
@@ -106,7 +113,7 @@ describe('structcraft serve', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { files: number; commit: string };
     // 7 arquivos + leak.ts, que o clone grava como arquivo comum contendo só o caminho do link
-    expect(body.files).toBe(8);
+    expect(body.files).toBe(canSymlink ? 8 : 7);
     expect(body.commit).toMatch(/^[0-9a-f]{40}$/);
 
     const view = await (await fetch(`${running.url}r/acme/layers`)).text();
@@ -117,7 +124,8 @@ describe('structcraft serve', () => {
     expect(payload.model.workspace).toBe('acme/layers');
   });
 
-  it('não segue links simbólicos do repositório', async () => {
+  it('não segue links simbólicos do repositório', async (ctx) => {
+    if (!canSymlink) ctx.skip();
     const view = await (await fetch(`${running.url}r/acme/layers`)).text();
     expect(view).not.toContain(SECRET);
   });
