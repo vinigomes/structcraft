@@ -2,6 +2,7 @@
   "name": "structcraft",
   "version": "0.0.3",
   "description": "Análise de estrutura e arquitetura de código: matriz de dependências, ciclos, camadas e simulação de refatoração.",
+  "mcpName": "io.github.vinigomes/structcraft",
   "license": "MIT OR Apache-2.0",
   "author": "Vinícius Roggia Gomes",
   "repository": {
@@ -39,7 +40,9 @@
     "prepublishOnly": "npm run build && npm run verify",
     "build:bundle": "node scripts/build-bundle.mjs",
     "tauri": "tauri",
-    "build:site": "node scripts/build-site.mjs"
+    "build:site": "node scripts/build-site.mjs",
+    "build:mcpb": "node scripts/build-mcpb.mjs",
+    "version": "node scripts/sync-versions.mjs && git add server.json integrations"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -1,0 +1,27 @@
+// Copia a versão do package.json para os arquivos das integrações de IA (registro de MCP,
+// extensão do Claude Desktop e plugin do Claude Code). Roda sozinho no `npm version`.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { log } from 'node:console';
+import { join } from 'node:path';
+
+const root = join(import.meta.dirname, '..');
+const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+
+function update(rel, apply) {
+  const file = join(root, rel);
+  const data = JSON.parse(readFileSync(file, 'utf8'));
+  apply(data);
+  writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+  log(`${rel} → ${version}`);
+}
+
+update('server.json', (d) => {
+  d.version = version;
+  for (const p of d.packages ?? []) if (p.identifier === 'structcraft') p.version = version;
+});
+update('integrations/claude-desktop/manifest.json', (d) => {
+  d.version = version;
+});
+update('integrations/claude-code/.claude-plugin/plugin.json', (d) => {
+  d.version = version;
+});
