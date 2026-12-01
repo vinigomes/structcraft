@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Em push, só publica depois que o Pages estiver configurado (variável definida)
+    if: github.event_name == 'workflow_dispatch' || vars.STRUCTCRAFT_SERVICE_URL != ''
     runs-on: ubuntu-latest
     environment:
       name: github-pages

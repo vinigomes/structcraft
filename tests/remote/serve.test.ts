@@ -11,6 +11,8 @@ import { FIXTURES_DIR } from '../helpers/golden.js';
 
 /** Repos git locais no lugar do GitHub: os testes não dependem de internet. */
 const work = mkdtempSync(join(tmpdir(), 'structcraft-serve-'));
+const SECRET = 'segredo-fora-do-repo-7f3a';
+const SECRET_FILE = join(work, 'segredo.ts');
 function makeRepo(name: string, from: string, extra?: (dir: string) => void): void {
   const dir = join(work, 'acme', name);
   mkdirSync(dir, { recursive: true });
@@ -46,8 +48,9 @@ const mcp = async (body: unknown) => {
 
 beforeAll(async () => {
   makeRepo('layers', join(FIXTURES_DIR, 'layers'), (dir) => {
-    // link simbólico malicioso: não pode ser seguido
-    symlinkSync('/etc/hostname', join(dir, 'src', 'leak.ts'));
+    // link simbólico malicioso apontando para fora do repo: não pode ser seguido
+    writeFileSync(SECRET_FILE, `export const segredo = '${SECRET}';\n`);
+    symlinkSync(SECRET_FILE, join(dir, 'src', 'leak.ts'));
   });
   makeRepo('vazio', join(FIXTURES_DIR, 'minimal-cycle', 'README.md').replace(/README\.md$/, ''), (dir) => {
     rmSync(join(dir, 'src'), { recursive: true, force: true });
@@ -116,8 +119,7 @@ describe('structcraft serve', () => {
 
   it('não segue links simbólicos do repositório', async () => {
     const view = await (await fetch(`${running.url}r/acme/layers`)).text();
-    const hostname = execFileSync('cat', ['/etc/hostname']).toString().trim();
-    expect(view).not.toContain(hostname.length > 3 ? hostname : '§nada§');
+    expect(view).not.toContain(SECRET);
   });
 
   it('mostra tela de espera para repos ainda não analisados e erros claros', async () => {
