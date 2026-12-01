@@ -22,6 +22,7 @@
     "dist/core",
     "dist/mcp",
     "dist/app",
+    "schema",
     "LICENSE-MIT",
     "LICENSE-APACHE"
   ],

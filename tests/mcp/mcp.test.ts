@@ -42,3 +42,25 @@ describe('servidor MCP', () => {
     expect(result.structuredContent).toEqual(expected);
   });
 });
+
+describe('servidor MCP: regras de arquitetura', () => {
+  it('structcraft_rules_check devolve violações com severidade e não falha a chamada', async () => {
+    const { join } = await import('node:path');
+    const { FIXTURES_DIR } = await import('../helpers/golden.js');
+    const { client } = await connect();
+    const result = await client.callTool({
+      name: 'structcraft_rules_check',
+      arguments: { path: join(FIXTURES_DIR, 'rules-graph') },
+    });
+    expect(result.isError).toBeFalsy();
+    const out = result.structuredContent as {
+      passed: boolean;
+      errors: number;
+      warnings: number;
+      violations: { rule: string; severity: string }[];
+    };
+    expect(out.passed).toBe(false);
+    expect([out.errors, out.warnings]).toEqual([3, 1]);
+    expect(out.violations.map((v) => v.rule)).toContain('no-cycles:dominio-sem-ciclos');
+  });
+});

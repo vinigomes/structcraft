@@ -1,0 +1,216 @@
+{
+  "$id": "https://raw.githubusercontent.com/vinigomes/structcraft/main/schema/structcraft.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Configuração do StructCraft: workspace, camadas e regras de arquitetura.",
+  "properties": {
+    "analysis": {
+      "properties": {
+        "followBarrels": {
+          "type": "boolean"
+        },
+        "typeOnlyInCycles": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "excess": {
+      "properties": {
+        "alpha": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "fanOut": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "threshold": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "exclude": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "internalPackages": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "layers": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "mayDependOn": {
+            "description": "Camadas das quais esta pode depender; substitui a regra de ordem para esta camada",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "match"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "repos": {
+      "items": {
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "path": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "rules": {
+      "items": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "forbid": {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "to": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "unlessSameModule": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              },
+              "id": {
+                "description": "Identificador estável da regra (chave das violações e do baseline)",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "severity": {
+                "description": "error barra o rules-check e o gate de CI; warning só avisa",
+                "enum": [
+                  "error",
+                  "warning"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "forbid"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "Identificador estável da regra (chave das violações e do baseline)",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                "type": "string"
+              },
+              "noCycles": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                ],
+                "description": "Glob(s) do escopo onde ciclos são proibidos (\"**\" = tudo)"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "severity": {
+                "description": "error barra o rules-check e o gate de CI; warning só avisa",
+                "enum": [
+                  "error",
+                  "warning"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "noCycles"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "strict": {
+      "type": "boolean"
+    },
+    "submodules": {
+      "enum": [
+        "resolve",
+        "boundary",
+        "ignore"
+      ],
+      "type": "string"
+    },
+    "workspace": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "title": "structcraft.yml",
+  "type": "object"
+}

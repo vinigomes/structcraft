@@ -40,7 +40,7 @@ npm link            # deixa o comando `structcraft` disponível
 structcraft ui ../meu-repo          # abre a interface no navegador
 structcraft scan ../meu-repo        # resumo + grava .structcraft/model.json
 structcraft cycles ../meu-repo      # ciclos e onde cortar
-structcraft rules-check ../meu-repo # violações de camadas
+structcraft rules-check ../meu-repo # regras de arquitetura (sai com 1 se houver erro)
 structcraft report ../meu-repo      # HTML interativo, autocontido, funciona offline
 ```
 
@@ -72,7 +72,7 @@ No modo `ui`, clique em `arquivo:linha` para abrir no VS Code (`code -g`; troque
 | `cycles`                    | Ciclos em todos os níveis, com corte sugerido                        |
 | `levels [--node <id>]`      | Levelização dos filhos de um item                                    |
 | `excess`                    | Ranking de excesso de complexidade                                   |
-| `rules-check`               | Violações das regras de arquitetura                                  |
+| `rules-check`               | Regras de arquitetura do `structcraft.yml` (`--fail-on`)             |
 | `simulate --actions <json>` | Antes/depois de ações virtuais e plano em Markdown                   |
 | `baseline-save`             | Grava o estado atual como baseline                                   |
 | `check`                     | Gate de CI: falha só com regressões em relação ao baseline           |
@@ -105,9 +105,13 @@ layers: # de cima para baixo: cima pode depender de baixo
   - name: dados
     match: ['**/dao.ts', '**/schema.ts']
 rules:
-  - forbid: { from: 'src/modules/*/**', to: 'src/modules/*/**', unlessSameModule: true }
+  - id: modulos-isolados
+    forbid: { from: 'src/modules/*/**', to: 'src/modules/*/**', unlessSameModule: true }
     reason: módulos se comunicam só por contratos em shared
   - forbid: { from: 'src/shared/**', to: 'src/modules/**' }
+  - id: sem-ciclos
+    noCycles: 'src/**' # ciclos proibidos neste escopo
+    severity: warning # error (padrão) falha o CI; warning só avisa
 strict: false # true: proíbe também pular camadas
 
 analysis:
@@ -118,6 +122,26 @@ excess:
   fanOut: 10
   alpha: 1
   threshold: 0 # acima disso, o check considera achado
+```
+
+### Regras de arquitetura
+
+Cada camada pode trocar a regra de ordem por uma lista explícita, para arquiteturas que não são uma pilha (hexagonal, clean):
+
+```yaml
+layers:
+  - name: ui
+    match: ['src/ui/**']
+    mayDependOn: [application, domain]
+  - name: domain
+    match: ['src/domain/**']
+    mayDependOn: [] # não depende de ninguém
+```
+
+Formato completo, validação, saída JSON do `rules-check` e quando usar `rules-check` ou `check`: [`docs/regras-de-arquitetura.md`](docs/regras-de-arquitetura.md). Para autocompletar e validar o arquivo no editor, ponha na primeira linha:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/vinigomes/structcraft/main/schema/structcraft.schema.json
 ```
 
 ## Gate de CI
