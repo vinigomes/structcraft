@@ -4,10 +4,11 @@ commands       Lista os comandos disponíveis e seus schemas de entrada
 cycles         Ciclos (emaranhados) em todos os níveis, com sugestão de arestas para cortar
 deps           Dependências e dependentes de um nó (arquivo, pasta ou repo)
 excess         Ranking de excesso de complexidade por pasta/repo (onde a estrutura mais dói)
+history        Evolução da estrutura ao longo dos commits do git: ciclos, violações, excesso e tamanho, commit a commit
 levels         Levelização dos filhos de um nó (base embaixo, consumidores em cima)
 matrix         Matriz de dependências (DSM) entre os filhos de um nó, em ordem levelizada
 mcp-config     Mostra como conectar o servidor MCP do StructCraft ao Claude Desktop ou ao Claude Code
-report         Gera um relatório HTML autocontido e interativo (matriz, mapa, achados), que funciona offline
+report         Gera um relatório HTML autocontido e interativo (matriz, mapa, achados, evolução), que funciona offline
 rules-check    Verifica as regras de arquitetura (camadas e dependências proibidas)
 scan           Analisa o workspace/repo e grava o modelo em .structcraft/model.json
 simulate       Aplica ações virtuais (mover, renomear, mesclar, extrair, cortar) e mostra o antes/depois

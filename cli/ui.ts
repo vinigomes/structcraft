@@ -10,6 +10,7 @@ import { createRegistry } from '../core/commands/index.js';
 import { isInside } from '../core/extract/resolver.js';
 import { scanWorkspace } from '../core/extract/scan.js';
 import { serializePayload, type UiPayload } from '../core/model/payload.js';
+import { readSavedHistory } from '../core/commands/history.js';
 import { buildPayload, renderAppHtml } from '../core/report/html.js';
 import { redactUrl } from '../core/security/redact.js';
 import type { CliIO } from './program.js';
@@ -121,7 +122,11 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
 
 function scan(target: string): { payload: UiPayload; roots: Record<string, string> } {
   const { model, workspace, roots } = scanWorkspace(target);
-  return { payload: buildPayload(model, workspace.config, 'live'), roots };
+  const history = readSavedHistory(workspace);
+  return {
+    payload: { ...buildPayload(model, workspace.config, 'live'), ...(history ? { history } : {}) },
+    roots,
+  };
 }
 
 /** Converte "<repo>:<caminho>" em caminho absoluto, garantindo que fica dentro do repo. */

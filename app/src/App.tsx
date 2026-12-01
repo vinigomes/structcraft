@@ -15,12 +15,13 @@ import { McpDialog } from './panels/McpDialog.js';
 import { Search } from './panels/Search.js';
 import { Simulation } from './panels/Simulation.js';
 import { Tree } from './panels/Tree.js';
+import { History } from './views/History.js';
 import { Layers } from './views/Layers.js';
 import { LevelMap } from './views/LevelMap.js';
 import { Matrix } from './views/Matrix.js';
 import { Neighborhood } from './views/Neighborhood.js';
 
-type View = 'matrix' | 'map' | 'graph' | 'layers';
+type View = 'matrix' | 'map' | 'graph' | 'layers' | 'history';
 type Tab = 'details' | 'findings' | 'simulation';
 
 const VIEWS: { id: View; label: string }[] = [
@@ -28,13 +29,16 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'map', label: 'Mapa nivelado' },
   { id: 'graph', label: 'Vizinhança' },
   { id: 'layers', label: 'Camadas' },
+  { id: 'history', label: 'Evolução' },
 ];
 
 export function App({ initial }: { initial: UiPayload }) {
   const [payload, setPayload] = useState(initial);
   const [actions, setActions] = useState<SimAction[]>([]);
   const [simulating, setSimulating] = useState(false);
-  const [view, setView] = useState<View>('matrix');
+  const [view, setView] = useState<View>(
+    initial.view === 'history' && initial.history ? 'history' : 'matrix',
+  );
   const [tab, setTab] = useState<Tab>('findings');
   const [selected, setSelected] = useState<string | undefined>();
   const [cell, setCell] = useState<{ from: string; to: string } | undefined>();
@@ -212,7 +216,7 @@ export function App({ initial }: { initial: UiPayload }) {
           <span>StructCraft {payload.tool.version}</span>
         </div>
         <nav className="views" aria-label="Visões">
-          {VIEWS.map((v) => (
+          {VIEWS.filter((v) => v.id !== 'history' || payload.history).map((v) => (
             <button
               key={v.id}
               type="button"
@@ -432,6 +436,11 @@ export function App({ initial }: { initial: UiPayload }) {
                 selectCell(v.from, v.to);
               }}
             />
+          </div>
+        )}
+        {view === 'history' && payload.history && (
+          <div className="view-body">
+            <History series={payload.history} />
           </div>
         )}
       </main>

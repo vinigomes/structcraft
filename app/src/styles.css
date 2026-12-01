@@ -733,3 +733,168 @@ svg text {
   background: var(--paper-sunk);
   border-radius: 2px;
 }
+
+/* ---------- evolução ---------- */
+
+.history {
+  padding: 1rem 1.25rem 2rem;
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+}
+
+.history-head h2 {
+  margin: 0;
+  font-size: var(--step-2);
+  font-weight: 600;
+}
+
+.history-head p {
+  margin: 0.15rem 0 0;
+}
+
+.history-commit {
+  max-width: 28rem;
+  text-align: right;
+}
+
+.history-subject {
+  color: var(--graphite);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.history-card {
+  padding: 0.6rem 0.75rem 0.4rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+}
+
+.history-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--graphite);
+  font-size: var(--step--1);
+}
+
+.history-value {
+  font-size: var(--step-2);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.delta.better,
+.history-table td.better {
+  color: var(--strata-4);
+}
+
+.delta.worse,
+.history-table td.worse {
+  color: var(--cinnabar);
+}
+
+.sparkline {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sparkline .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.sparkline.neutral .line {
+  stroke: var(--graphite-soft);
+}
+
+.sparkline .baseline {
+  stroke: var(--rule);
+}
+
+.sparkline .cursor {
+  stroke: var(--select);
+  stroke-dasharray: 2 3;
+}
+
+.sparkline .hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.sparkline .dot {
+  fill: var(--ink);
+}
+
+.sparkline .dot.worse {
+  fill: var(--cinnabar);
+}
+
+.sparkline .dot.better {
+  fill: var(--strata-4);
+}
+
+.sparkline .dot.active {
+  stroke: var(--select);
+  stroke-width: 2;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+}
+
+.history-table th,
+.history-table td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.history-table th {
+  color: var(--graphite);
+  font-weight: 500;
+}
+
+.history-table .num {
+  text-align: right;
+}
+
+.history-table td:first-child {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-table tbody tr {
+  cursor: pointer;
+}
+
+.history-table tbody tr:hover {
+  background: var(--paper-sunk);
+}
+
+.history-table tbody tr.active {
+  background: var(--select-wash);
+}

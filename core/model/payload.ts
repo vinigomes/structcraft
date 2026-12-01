@@ -1,4 +1,5 @@
 import type { StructcraftConfig } from './config.js';
+import type { HistorySeries } from './history.js';
 import type { Model } from './types.js';
 
 /**
@@ -12,6 +13,10 @@ export interface UiPayload {
   tool: { name: string; version: string };
   model: Model;
   config: StructcraftConfig;
+  /** Evolução ao longo dos commits (de `structcraft history`), quando existir. */
+  history?: HistorySeries;
+  /** Visão inicial da interface (padrão: matriz). */
+  view?: 'history';
 }
 
 export const PAYLOAD_ELEMENT_ID = 'structcraft-data';
