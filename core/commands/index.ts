@@ -1,5 +1,6 @@
 import { baselineSaveCommand, checkCommand } from './baseline.js';
 import { createCommandsCommand } from './commands.js';
+import { compareCommand } from './compare.js';
 import { cyclesCommand } from './cycles.js';
 import { depsCommand } from './deps.js';
 import { excessCommand } from './excess.js';
@@ -37,6 +38,7 @@ export function createRegistry(): CommandRegistry {
     .register(simulateCommand)
     .register(baselineSaveCommand)
     .register(checkCommand)
+    .register(compareCommand)
     .register(reportCommand)
     .register(mcpConfigCommand);
   return registry;

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vinigomes/structcraft",
+  "title": "StructCraft",
+  "description": "Estrutura de código TS/JS: dependências, ciclos, camadas e simulação de refatoração.",
+  "repository": {
+    "url": "https://github.com/vinigomes/structcraft",
+    "source": "github"
+  },
+  "websiteUrl": "https://vinigomes.github.io/structcraft/",
+  "version": "0.0.3",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "structcraft",
+      "version": "0.0.3",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "positional",
+          "valueHint": "workspace",
+          "description": "Pasta padrão das análises (repo ou workspace com structcraft.yml). Sem ela, usa a pasta atual.",
+          "isRequired": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://structcraft.onrender.com/mcp"
+    }
+  ]
+}

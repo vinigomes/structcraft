@@ -76,7 +76,7 @@ export function Findings({
           <h3>Violações de regra ({violations.length})</h3>
           <ul className="list">
             {violations.map((v) => (
-              <li key={`${v.rule}:${v.from}>${v.to}`} className="finding error">
+              <li key={`${v.rule}:${v.from}>${v.to}`} className={`finding ${v.severity}`}>
                 <div>
                   <div>{v.message}</div>
                   <button

@@ -85,6 +85,77 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "base": {
+            "description": "Pasta com a versão base (outro checkout ou git worktree do mesmo repo)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "baseModel": {
+            "description": "model.json da base salvo por \"scan\" (evita varrer de novo)",
+            "type": "string"
+          },
+          "failOn": {
+            "default": "none",
+            "description": "Sai com erro se houver: cycles (ciclo novo), violations (ciclo ou violação nova), regressions (inclui excesso) ou none",
+            "enum": [
+              "none",
+              "cycles",
+              "violations",
+              "regressions"
+            ],
+            "type": "string"
+          },
+          "format": {
+            "default": "text",
+            "description": "Saída legível: texto ou Markdown (comentário de PR)",
+            "enum": [
+              "text",
+              "markdown"
+            ],
+            "type": "string"
+          },
+          "linkBase": {
+            "description": "Prefixo dos links arquivo:linha no Markdown (ex.: https://github.com/dono/repo/blob/<sha>/)",
+            "type": "string"
+          },
+          "maxItems": {
+            "default": 20,
+            "description": "Máximo de itens por lista no Markdown",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "model": {
+            "description": "model.json salvo por \"scan\" (evita varrer de novo)",
+            "type": "string"
+          },
+          "out": {
+            "description": "Grava o relatório em Markdown neste arquivo",
+            "type": "string"
+          },
+          "path": {
+            "default": ".",
+            "description": "Pasta do repo ou workspace (com structcraft.yml), ou o próprio structcraft.yml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "base",
+          "format",
+          "failOn",
+          "maxItems"
+        ],
+        "type": "object"
+      },
+      "name": "compare",
+      "summary": "Compara a estrutura com outra versão do código (ex.: a base de um PR) e lista o que piorou"
+    },
+    {
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
           "model": {
             "description": "model.json salvo por \"scan\" (evita varrer de novo)",
             "type": "string"
@@ -312,6 +383,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "failOn": {
+            "default": "error",
+            "description": "Severidade mínima que faz o comando sair com código 1 (padrão: error)",
+            "enum": [
+              "error",
+              "warning",
+              "never"
+            ],
+            "type": "string"
+          },
           "model": {
             "description": "model.json salvo por \"scan\" (evita varrer de novo)",
             "type": "string"
@@ -323,12 +404,13 @@
           }
         },
         "required": [
-          "path"
+          "path",
+          "failOn"
         ],
         "type": "object"
       },
       "name": "rules-check",
-      "summary": "Verifica as regras de arquitetura (camadas e dependências proibidas)"
+      "summary": "Verifica as regras de arquitetura (camadas, dependências proibidas e ciclos proibidos)"
     },
     {
       "inputSchema": {

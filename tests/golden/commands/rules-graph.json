@@ -1,0 +1,86 @@
+{
+  "errors": 3,
+  "layers": [
+    "ui",
+    "infra",
+    "application",
+    "domain"
+  ],
+  "passed": false,
+  "usingDefaults": false,
+  "violations": [
+    {
+      "from": "rules-graph:src/domain/customer.ts",
+      "kinds": [
+        "import"
+      ],
+      "layerFrom": "domain",
+      "layerTo": "application",
+      "locations": [
+        {
+          "file": "rules-graph:src/domain/customer.ts",
+          "line": 1
+        }
+      ],
+      "message": "Camada \"domain\" não pode depender de \"application\" (permitidas: nenhuma outra camada)",
+      "rule": "layer:domain>application",
+      "severity": "error",
+      "to": "rules-graph:src/application/place-order.ts"
+    },
+    {
+      "cycle": [
+        "rules-graph:src/domain/money.ts",
+        "rules-graph:src/domain/order.ts"
+      ],
+      "from": "rules-graph:src/domain/order.ts",
+      "kinds": [
+        "import"
+      ],
+      "locations": [
+        {
+          "file": "rules-graph:src/domain/order.ts",
+          "line": 1
+        }
+      ],
+      "message": "o domínio precisa ser acíclico (ciclo em src/domain: money.ts, order.ts; corte sugerido: order.ts → money.ts)",
+      "rule": "no-cycles:dominio-sem-ciclos",
+      "severity": "error",
+      "to": "rules-graph:src/domain/money.ts"
+    },
+    {
+      "from": "rules-graph:src/ui/order-page.ts",
+      "kinds": [
+        "import"
+      ],
+      "layerFrom": "ui",
+      "layerTo": "infra",
+      "locations": [
+        {
+          "file": "rules-graph:src/ui/order-page.ts",
+          "line": 2
+        }
+      ],
+      "message": "Camada \"ui\" não pode depender de \"infra\" (permitidas: application, domain)",
+      "rule": "layer:ui>infra",
+      "severity": "error",
+      "to": "rules-graph:src/infra/order-repository.ts"
+    },
+    {
+      "from": "rules-graph:src/ui/order-page.ts",
+      "kinds": [
+        "import"
+      ],
+      "locations": [
+        {
+          "file": "rules-graph:src/ui/order-page.ts",
+          "line": 3
+        }
+      ],
+      "message": "telas novas não devem usar o código legado",
+      "rule": "forbid:ui-sem-legado",
+      "severity": "warning",
+      "to": "rules-graph:src/legacy/format.ts"
+    }
+  ],
+  "warnings": 1
+}
