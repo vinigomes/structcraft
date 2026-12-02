@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- O painel segue o tema do VS Code: claro, escuro e alto contraste, com fundo, texto e bordas do tema ativo. Troca junto com o editor, sem reabrir o painel.
+- Sem tema reconhecido, o painel abre no escuro.
+
 ## 0.1.0
 
 - Primeira versão da extensão.

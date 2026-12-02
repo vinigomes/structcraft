@@ -2,6 +2,8 @@ import { aggregateChildren } from '../../../core/analysis/aggregate.js';
 import type { EdgeFilter, Hierarchy } from '../../../core/analysis/hierarchy.js';
 import { levelize, type LevelInfo } from '../../../core/analysis/levels.js';
 
+import { canvasColor } from './color.js';
+
 export const EXTERNAL_ID = '@external';
 
 /** Cache de levelização por pai, invalidado junto com a hierarquia. */
@@ -129,9 +131,23 @@ export function strataColor(level: number): string {
   return `var(${ramp[Math.min(level, ramp.length - 1)] ?? '--strata-0'})`;
 }
 
-/** Mesmas cores, resolvidas para uso em canvas. */
+/** Valor bruto de uma variável CSS (ex.: a fonte). Para cores use cssColor. */
 export function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#000';
+}
+
+/**
+ * Cor de uma variável CSS já resolvida (var(), color-mix(), variáveis do VS Code), pronta para
+ * canvas. Usa um elemento de prova dentro do body para herdar o tema ativo.
+ */
+export function cssColor(name: string): string {
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  probe.style.color = `var(${name})`;
+  document.body.appendChild(probe);
+  const value = getComputedStyle(probe).color;
+  probe.remove();
+  return canvasColor(value);
 }
 
 export function shortId(id: string): string {
