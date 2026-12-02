@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Publicar no Visual Studio Marketplace (precisa do segredo VSCE_PAT)'
+        description: 'Publicar no Visual Studio Marketplace (Trusted Publishing, sem token salvo)'
         type: boolean
         default: false
 
@@ -49,6 +49,10 @@ jobs:
     needs: extension
     runs-on: ubuntu-latest
     environment: marketplace
+    # Trusted Publishing: o Marketplace confia neste workflow via OIDC, sem PAT guardado.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -58,7 +62,5 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: vscode
-      - run: npx vsce publish --no-dependencies
+      - run: npx vsce publish --no-dependencies --oidc
         working-directory: vscode
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
