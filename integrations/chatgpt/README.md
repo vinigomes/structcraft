@@ -12,16 +12,16 @@ Por isso, o que dá para publicar hoje é o **MCP online** (`https://structcraft
 
 ## Onde o StructCraft já está pronto
 
-| Requisito | Situação |
-| --- | --- |
-| Endpoint HTTPS público e estável | `https://structcraft.onrender.com/mcp` (Streamable HTTP, sem sessão) |
-| Autenticação | Nenhuma (o serviço é público e não tem contas) |
-| Anotações explícitas em todas as tools | `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: true` (busca repositórios no GitHub) |
-| Tools independentes e com nome de verbo | `structcraft_scan`, `structcraft_cycles`, `structcraft_deps` etc. Nenhuma executa código |
-| Sem segredos nas respostas | URLs passam por `redactUrl()`; o código analisado nunca é executado |
-| Verificação de domínio | `structcraft serve` responde em `/.well-known/openai-apps-challenge` com a variável `OPENAI_APPS_CHALLENGE` |
-| Política de privacidade e termos | `privacidade.html` e `termos.html`, no site (GitHub Pages) e no próprio serviço |
-| Interface (widget) | Opcional. O app funciona só com tools; `structcraft_open_ui` devolve o link da interface interativa |
+| Requisito                               | Situação                                                                                                    |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Endpoint HTTPS público e estável        | `https://structcraft.onrender.com/mcp` (Streamable HTTP, sem sessão)                                        |
+| Autenticação                            | Nenhuma (o serviço é público e não tem contas)                                                              |
+| Anotações explícitas em todas as tools  | `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: true` (busca repositórios no GitHub)        |
+| Tools independentes e com nome de verbo | `structcraft_scan`, `structcraft_cycles`, `structcraft_deps` etc. Nenhuma executa código                    |
+| Sem segredos nas respostas              | URLs passam por `redactUrl()`; o código analisado nunca é executado                                         |
+| Verificação de domínio                  | `structcraft serve` responde em `/.well-known/openai-apps-challenge` com a variável `OPENAI_APPS_CHALLENGE` |
+| Política de privacidade e termos        | `privacidade.html` e `termos.html`, no site (GitHub Pages) e no próprio serviço                             |
+| Interface (widget)                      | Opcional. O app funciona só com tools; `structcraft_open_ui` devolve o link da interface interativa         |
 
 ## O que falta, e é seu
 
@@ -45,6 +45,7 @@ Texto do diretório em inglês (o diretório é global). O portal aceita traduç
   > StructCraft analyzes the structure of public TypeScript and JavaScript repositories on GitHub. Ask about a repository and get its dependency matrix, dependency cycles, layer violations, leveled module map and the impact of a refactoring before you make it.
   >
   > What you can do:
+  >
   > - Find dependency cycles and the edges that break them.
   > - Check architecture rules (which layers may depend on which).
   > - See who depends on a module and what it depends on.
@@ -60,6 +61,7 @@ Texto do diretório em inglês (o diretório é global). O portal aceita traduç
   > O StructCraft analisa a estrutura de repositórios públicos de TypeScript e JavaScript no GitHub. Pergunte sobre um repositório e receba a matriz de dependências, os ciclos, as violações de camadas, o mapa nivelado dos módulos e o impacto de uma refatoração antes de fazê-la.
   >
   > O que dá para fazer:
+  >
   > - Encontrar ciclos de dependência e as arestas que os quebram.
   > - Conferir regras de arquitetura (quais camadas podem depender de quais).
   > - Ver quem depende de um módulo e do que ele depende.
