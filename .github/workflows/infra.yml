@@ -39,10 +39,11 @@ jobs:
         run: docker build -f infra/Dockerfile -t structcraft-lambda .
       - name: Smoke test da imagem (fora da Lambda, sem o adaptador)
         run: |
-          docker run -d --name web -p 8080:8080 -e AWS_REGION=us-east-1 \
+          docker run -d --name web -p 8080:8080 -e AWS_REGION=us-east-1 -e STRUCTCRAFT_HOST=0.0.0.0 \
             -e STRUCTCRAFT_RESULTS_BUCKET=b -e STRUCTCRAFT_LOCKS_TABLE=t -e STRUCTCRAFT_WORKER_FUNCTION=f \
             structcraft-lambda node dist/cli/web.mjs
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:8080/health || { docker logs web; exit 1; }
           curl -fs http://127.0.0.1:8080/ | grep -q StructCraft
           curl -fs -X POST http://127.0.0.1:8080/mcp \
             -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \

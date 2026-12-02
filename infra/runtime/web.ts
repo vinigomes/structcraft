@@ -21,7 +21,8 @@ const job = createLambdaJob({
 const publicUrl = process.env['STRUCTCRAFT_PUBLIC_URL'] ?? '';
 const running = await startServe({
   port: Number(process.env['PORT'] ?? 8080),
-  host: '127.0.0.1',
+  // O adaptador da Lambda fala com 127.0.0.1; fora dela (teste em contêiner) use 0.0.0.0.
+  host: process.env['STRUCTCRAFT_HOST'] ?? '127.0.0.1',
   ...(publicUrl ? { publicUrl } : {}),
   job,
   store,

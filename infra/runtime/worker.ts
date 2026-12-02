@@ -39,4 +39,4 @@ const server = createServer((req, res) => {
   });
 });
 
-server.listen(Number(process.env['PORT'] ?? 8080), '127.0.0.1');
+server.listen(Number(process.env['PORT'] ?? 8080), process.env['STRUCTCRAFT_HOST'] ?? '127.0.0.1');
