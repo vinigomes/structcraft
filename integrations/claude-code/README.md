@@ -4,7 +4,7 @@ Conecta o servidor MCP do [StructCraft](https://github.com/vinigomes/structcraft
 
 O que vem no plugin:
 
-- **Servidor MCP `structcraft`** (local, via `npx structcraft mcp`): as tools `structcraft_*` analisam o projeto aberto. Nada sai da sua máquina.
+- **Servidor MCP `structcraft`** (local, via `npx structcraft@<versão> mcp`): as tools `structcraft_*` analisam o projeto aberto. Nada sai da sua máquina.
 - **Skill `structcraft`**: o Claude usa as tools sozinho quando você pergunta sobre dependências, ciclos, camadas ou impacto de uma refatoração.
 - **Comando `/structcraft:revisar-arquitetura [pasta]`**: revisão completa com prioridades e simulação das correções.
 

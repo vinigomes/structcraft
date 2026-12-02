@@ -17,10 +17,5 @@
     "cycles",
     "typescript",
     "mcp"
-  ],
-  "network": {
-    "hosts": [
-      "registry.npmjs.org"
-    ]
-  }
+  ]
 }

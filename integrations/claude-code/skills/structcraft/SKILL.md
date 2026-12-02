@@ -1,6 +1,6 @@
 ---
 name: structcraft
-description: Analisa a estrutura e a arquitetura de um projeto TypeScript/JavaScript com as tools do StructCraft. Use quando o usuário perguntar sobre dependências entre módulos ou pastas, ciclos/dependências circulares, camadas e quem pode depender de quem, acoplamento, "onde a arquitetura dói", o impacto de mover ou extrair código, ou pedir uma revisão de arquitetura (em inglês também: architecture review, dependency cycles, layering, coupling, refactoring impact).
+description: "Analisa a estrutura e a arquitetura de um projeto TypeScript/JavaScript com as tools do StructCraft. Use quando o usuário perguntar sobre dependências entre módulos ou pastas, ciclos/dependências circulares, camadas e quem pode depender de quem, acoplamento, onde a arquitetura dói, o impacto de mover ou extrair código, ou pedir uma revisão de arquitetura (em inglês também: architecture review, dependency cycles, layering, coupling, refactoring impact)."
 ---
 
 # StructCraft: análise de estrutura

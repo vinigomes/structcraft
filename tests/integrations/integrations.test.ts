@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -31,6 +31,10 @@ const plugin = json('integrations/claude-code/.claude-plugin/plugin.json') as {
   name: string;
   version: string;
 };
+const directoryPlugin = json('integrations/claude-directory/.claude-plugin/plugin.json') as {
+  name: string;
+  version: string;
+};
 const marketplace = json('.claude-plugin/marketplace.json') as {
   name: string;
   plugins: { name: string; source: string }[];
@@ -45,6 +49,7 @@ describe('integrações de IA', () => {
     expect(serverJson.packages[0]?.version).toBe(pkg.version);
     expect(manifest.version).toBe(pkg.version);
     expect(plugin.version).toBe(pkg.version);
+    expect(directoryPlugin.version).toBe(pkg.version);
   });
 
   it('server.json bate com o pacote npm e o MCP online', () => {
@@ -57,14 +62,24 @@ describe('integrações de IA', () => {
     ]);
   });
 
-  it('plugin do Claude Code sobe o servidor local pelo npx', () => {
+  it('plugin do Claude Code sobe o servidor local pelo npx, na versão do pacote', () => {
     expect(marketplace.plugins).toEqual([
       expect.objectContaining({ name: plugin.name, source: './integrations/claude-code' }),
     ]);
     expect(pluginMcp.mcpServers['structcraft']).toEqual({
       command: 'npx',
-      args: ['-y', 'structcraft@latest', 'mcp'],
+      args: ['-y', `structcraft@${pkg.version}`, 'mcp'],
     });
+  });
+
+  it('plugin do diretório do Claude traz só a skill e o comando, sem servidor MCP embutido', () => {
+    const dir = join(root, 'integrations/claude-directory');
+    expect(directoryPlugin.name).toBe(plugin.name);
+    expect(existsSync(join(dir, '.mcp.json'))).toBe(false);
+    expect(existsSync(join(dir, 'hooks'))).toBe(false);
+    expect(Object.keys(directoryPlugin)).not.toContain('network');
+    expect(existsSync(join(dir, 'skills/structcraft/SKILL.md'))).toBe(true);
+    expect(existsSync(join(dir, 'commands/revisar-arquitetura.md'))).toBe(true);
   });
 
   it('extensão do Claude Desktop pede a pasta e a passa ao servidor', () => {
