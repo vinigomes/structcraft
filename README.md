@@ -253,7 +253,7 @@ Cada comando vira uma tool `structcraft_<comando>`, para o Claude, o ChatGPT ou 
 /plugin install structcraft@structcraft
 ```
 
-O plugin traz o servidor MCP local (via `npx structcraft mcp`, na pasta do projeto), uma skill que ensina o Claude a usar as tools quando você pergunta sobre dependências, ciclos ou camadas, e o comando `/structcraft:revisar-arquitetura [pasta]`. Requer Node 22 ou mais novo. Detalhes em [`integrations/claude-code`](integrations/claude-code/README.md).
+O plugin traz o servidor MCP local (via `npx structcraft@<versão> mcp`, na pasta do projeto, com a versão fixada a cada release), uma skill que ensina o Claude a usar as tools quando você pergunta sobre dependências, ciclos ou camadas, e o comando `/structcraft:revisar-arquitetura [pasta]`. Requer Node 22 ou mais novo. Detalhes em [`integrations/claude-code`](integrations/claude-code/README.md).
 
 ### Claude Desktop (extensão de um clique)
 

@@ -57,13 +57,13 @@ describe('integrações de IA', () => {
     ]);
   });
 
-  it('plugin do Claude Code sobe o servidor local pelo npx', () => {
+  it('plugin do Claude Code sobe o servidor local pelo npx, na versão do pacote', () => {
     expect(marketplace.plugins).toEqual([
       expect.objectContaining({ name: plugin.name, source: './integrations/claude-code' }),
     ]);
     expect(pluginMcp.mcpServers['structcraft']).toEqual({
       command: 'npx',
-      args: ['-y', 'structcraft@latest', 'mcp'],
+      args: ['-y', `structcraft@${pkg.version}`, 'mcp'],
     });
   });
 
