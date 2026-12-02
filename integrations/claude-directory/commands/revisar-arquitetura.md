@@ -5,7 +5,7 @@ argument-hint: '[pasta]'
 
 Faça uma revisão de arquitetura de `$ARGUMENTS` (se vazio, do projeto atual) com as tools do StructCraft, seguindo a skill `structcraft`.
 
-Se as tools `structcraft_*` não estiverem disponíveis, pare aqui: explique ao usuário que o servidor MCP local do StructCraft não está instalado e mostre como instalar, como a skill descreve. Não faça a revisão sem elas.
+Se as tools `structcraft_*` não estiverem disponíveis, pare aqui: explique ao usuário que a revisão precisa do plugin StructCraft completo, como a skill descreve. Não faça a revisão sem elas.
 
 Com as tools disponíveis:
 
