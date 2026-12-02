@@ -1,0 +1,84 @@
+name: Infra AWS
+
+# Conferência em todo PR que mexe na infra. O deploy na AWS só roda à mão (Actions → Infra AWS →
+# Run workflow), no ambiente "aws" do GitHub, e precisa das variáveis do repositório abaixo.
+on:
+  pull_request:
+    paths: ['infra/**', 'core/**', 'cli/**', 'mcp/**', '.github/workflows/infra.yml']
+  push:
+    branches: [main]
+    paths: ['infra/**', '.github/workflows/infra.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: infra
+      - run: npm run verify
+        working-directory: infra
+      - name: Síntese do CDK (sem conta AWS)
+        run: npx cdk synth -q -c domainName=structcraft.dev -c hostedZoneId=Z0000000000000 -c budgetEmail=orcamento@example.com
+        working-directory: infra
+        env:
+          CDK_DEFAULT_ACCOUNT: '111111111111'
+      - name: Imagem das Lambdas
+        run: docker build -f infra/Dockerfile -t structcraft-lambda .
+      - name: Smoke test da imagem (fora da Lambda, sem o adaptador)
+        run: |
+          docker run -d --name web -p 8080:8080 -e AWS_REGION=us-east-1 \
+            -e STRUCTCRAFT_RESULTS_BUCKET=b -e STRUCTCRAFT_LOCKS_TABLE=t -e STRUCTCRAFT_WORKER_FUNCTION=f \
+            structcraft-lambda node dist/cli/web.mjs
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:8080/ | grep -q StructCraft
+          curl -fs -X POST http://127.0.0.1:8080/mcp \
+            -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q structcraft_cycles
+          docker run --rm --entrypoint test structcraft-lambda -x /opt/extensions/lambda-adapter
+          docker run --rm structcraft-lambda git --version
+          docker logs web
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: infra
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Deploy
+        working-directory: infra
+        run: >-
+          npx cdk deploy StructcraftOnline --require-approval never
+          -c domainName="${{ vars.STRUCTCRAFT_DOMAIN }}"
+          -c hostedZoneId="${{ vars.AWS_HOSTED_ZONE_ID }}"
+          -c budgetEmail="${{ vars.AWS_BUDGET_EMAIL }}"

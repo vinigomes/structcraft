@@ -1,0 +1,213 @@
+import { App, Stack } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { Repository } from 'aws-cdk-lib/aws-ecr';
+import { DockerImageCode } from 'aws-cdk-lib/aws-lambda';
+import { describe, expect, it } from 'vitest';
+
+import { DeployAccessStack } from '../lib/deploy-access-stack.js';
+import { StructcraftOnlineStack, type OnlineStackProps } from '../lib/online-stack.js';
+
+const env = { account: '111111111111', region: 'us-east-1' };
+
+function synth(props: Omit<OnlineStackProps, 'image'> = {}): Template {
+  const app = new App();
+  // Imagem pronta: os testes não copiam o repositório nem chamam o docker.
+  const repo = Repository.fromRepositoryName(new Stack(app, 'Images', { env }), 'Repo', 'structcraft');
+  const stack = new StructcraftOnlineStack(app, 'Test', {
+    env,
+    ...props,
+    image: (cmd) => DockerImageCode.fromEcr(repo, { cmd }),
+  });
+  return Template.fromStack(stack);
+}
+
+describe('StructcraftOnlineStack', () => {
+  it('tem só recursos sob demanda: duas Lambdas, HTTP API, S3, DynamoDB por pedido e nada de VPC', () => {
+    const t = synth();
+    t.resourceCountIs('AWS::Lambda::Function', 2);
+    t.resourceCountIs('AWS::ApiGatewayV2::Api', 1);
+    t.resourceCountIs('AWS::EC2::VPC', 0);
+    t.resourceCountIs('AWS::EC2::NatGateway', 0);
+    t.hasResourceProperties('AWS::DynamoDB::Table', {
+      BillingMode: 'PAY_PER_REQUEST',
+      TimeToLiveSpecification: { AttributeName: 'expiresAt', Enabled: true },
+      SSESpecification: Match.objectLike({ SSEEnabled: true, SSEType: 'KMS' }),
+    });
+    for (const fn of Object.values(t.findResources('AWS::Lambda::Function'))) {
+      expect((fn as { Properties: Record<string, unknown> }).Properties['VpcConfig']).toBeUndefined();
+    }
+  });
+
+  it('guarda os resultados cifrados com KMS, sem acesso público e com prazos de ciclo de vida', () => {
+    const t = synth();
+    t.hasResourceProperties('AWS::KMS::Key', { EnableKeyRotation: true });
+    t.hasResourceProperties('AWS::S3::Bucket', {
+      BucketEncryption: {
+        ServerSideEncryptionConfiguration: [
+          Match.objectLike({
+            BucketKeyEnabled: true,
+            ServerSideEncryptionByDefault: Match.objectLike({ SSEAlgorithm: 'aws:kms' }),
+          }),
+        ],
+      },
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
+      LifecycleConfiguration: {
+        Rules: Match.arrayWith([
+          Match.objectLike({ Prefix: 'public/', ExpirationInDays: 7 }),
+          Match.objectLike({ Prefix: 'errors/', ExpirationInDays: 1 }),
+        ]),
+      },
+    });
+    // só HTTPS
+    t.hasResourceProperties('AWS::S3::BucketPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Effect: 'Deny', Condition: { Bool: { 'aws:SecureTransport': 'false' } } }),
+        ]),
+      },
+    });
+  });
+
+  it('a Lambda de análise vai até 15 min, sem novas tentativas, e recebe os eventos pelo adaptador', () => {
+    const t = synth();
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      Timeout: 900,
+      MemorySize: 4096,
+      EphemeralStorage: { Size: 2048 },
+      ImageConfig: { Command: Match.arrayWith(['dist/cli/worker.mjs']) },
+      Environment: {
+        Variables: Match.objectLike({ AWS_LWA_PASS_THROUGH_PATH: '/events', AWS_LWA_PORT: '8080' }),
+      },
+    });
+    t.hasResourceProperties('AWS::Lambda::EventInvokeConfig', { MaximumRetryAttempts: 0 });
+  });
+
+  it('a Lambda web para antes do limite de 30 s do API Gateway e responde "em andamento" antes disso', () => {
+    const t = synth();
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      Timeout: 29,
+      ImageConfig: { Command: Match.arrayWith(['dist/cli/web.mjs']) },
+      Environment: { Variables: Match.objectLike({ STRUCTCRAFT_TOOL_WAIT_MS: '25000' }) },
+    });
+  });
+
+  it('a Lambda web só lê resultados; quem grava é a Lambda de análise', () => {
+    const t = synth();
+    const policies = Object.values(t.findResources('AWS::IAM::Policy')).map((p) =>
+      JSON.stringify((p as { Properties: unknown }).Properties),
+    );
+    const web = policies.find((p) => p.includes('WebServiceRole'));
+    const worker = policies.find((p) => p.includes('WorkerServiceRole'));
+    expect(web).toBeDefined();
+    expect(worker).toBeDefined();
+    expect(web).not.toContain('s3:PutObject');
+    expect(web).toContain('lambda:InvokeFunction');
+    expect(worker).toContain('s3:PutObject');
+    expect(worker).not.toContain('lambda:InvokeFunction');
+    expect(worker).not.toContain('dynamodb:PutItem');
+  });
+
+  it('limita pedidos no API Gateway', () => {
+    synth().hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      StageName: '$default',
+      AutoDeploy: true,
+      DefaultRouteSettings: { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40 },
+    });
+  });
+
+  it('sem domínio, não cria certificado nem registros DNS', () => {
+    const t = synth();
+    t.resourceCountIs('AWS::CertificateManager::Certificate', 0);
+    t.resourceCountIs('AWS::Route53::RecordSet', 0);
+    t.resourceCountIs('AWS::Budgets::Budget', 0);
+  });
+
+  it('com structcraft.dev, cria certificado, registros e a URL pública, e fecha o endereço padrão', () => {
+    const t = synth({ domainName: 'structcraft.dev', hostedZoneId: 'Z123' });
+    t.hasResourceProperties('AWS::CertificateManager::Certificate', {
+      DomainName: 'structcraft.dev',
+      ValidationMethod: 'DNS',
+    });
+    t.resourceCountIs('AWS::Route53::RecordSet', 2);
+    t.hasResourceProperties('AWS::ApiGatewayV2::Api', { DisableExecuteApiEndpoint: true });
+    t.hasResourceProperties('AWS::ApiGatewayV2::ApiMapping', { Stage: '$default' });
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: Match.objectLike({ STRUCTCRAFT_PUBLIC_URL: 'https://structcraft.dev' }) },
+    });
+  });
+
+  it('domínio sem zona é erro', () => {
+    expect(() => synth({ domainName: 'structcraft.dev' })).toThrow(/hostedZoneId/);
+  });
+
+  it('cria o alarme de orçamento quando há e-mail', () => {
+    synth({ budgetEmail: 'alguem@example.com', monthlyBudgetUsd: 15 }).hasResourceProperties(
+      'AWS::Budgets::Budget',
+      {
+        Budget: Match.objectLike({ BudgetLimit: { Amount: 15, Unit: 'USD' }, TimeUnit: 'MONTHLY' }),
+      },
+    );
+  });
+
+  it('guarda logs por 30 dias e tem painel de uso', () => {
+    const t = synth();
+    t.allResourcesProperties('AWS::Logs::LogGroup', { RetentionInDays: 30 });
+    t.hasResourceProperties('AWS::CloudWatch::Dashboard', { DashboardName: 'structcraft' });
+  });
+});
+
+describe('DeployAccessStack', () => {
+  it('só o repositório e o ambiente informados assumem o papel, que só assume os papéis do CDK', () => {
+    const app = new App();
+    const t = Template.fromStack(
+      new DeployAccessStack(app, 'Access', { env, repository: 'vinigomes/structcraft', environment: 'aws' }),
+    );
+    t.hasResourceProperties('AWS::IAM::OIDCProvider', {
+      Url: 'https://token.actions.githubusercontent.com',
+      ClientIdList: ['sts.amazonaws.com'],
+    });
+    t.hasResourceProperties('AWS::IAM::Role', {
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Action: 'sts:AssumeRoleWithWebIdentity',
+            Condition: {
+              StringEquals: {
+                'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+                'token.actions.githubusercontent.com:sub': 'repo:vinigomes/structcraft:environment:aws',
+              },
+            },
+          }),
+        ],
+      },
+    });
+    t.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Action: 'sts:AssumeRole',
+            Resource: { 'Fn::Join': ['', Match.arrayWith([':iam::111111111111:role/cdk-*'])] },
+          }),
+        ],
+      },
+    });
+  });
+
+  it('reusa um provedor OIDC que já exista', () => {
+    const app = new App();
+    const t = Template.fromStack(
+      new DeployAccessStack(app, 'Access', {
+        env,
+        repository: 'vinigomes/structcraft',
+        environment: 'aws',
+        existingProviderArn: 'arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com',
+      }),
+    );
+    t.resourceCountIs('AWS::IAM::OIDCProvider', 0);
+  });
+});

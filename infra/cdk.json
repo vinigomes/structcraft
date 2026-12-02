@@ -1,0 +1,7 @@
+{
+  "app": "npx tsx bin/structcraft.ts",
+  "watch": { "include": ["bin", "lib"] },
+  "context": {
+    "monthlyBudgetUsd": "20"
+  }
+}

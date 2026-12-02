@@ -12,6 +12,7 @@ import {
   type AnalysisJob,
   type RemoteLimits,
   type RepoRef,
+  type ResultStore,
 } from '../core/remote/github.js';
 import { buildPayload, renderAppHtml } from '../core/report/html.js';
 import { redactUrl } from '../core/security/redact.js';
@@ -33,6 +34,8 @@ export interface ServeOptions {
   cloneUrl?: (ref: RepoRef) => string;
   /** Só para testes: troca o job de análise. */
   job?: AnalysisJob;
+  /** Onde os resultados ficam guardados (ex.: S3 na AWS). Padrão: memória do processo. */
+  store?: ResultStore;
   /** Quanto as tools do MCP esperam a análise antes de responder "em andamento". */
   toolWaitMs?: number;
   /** Análises novas (sem cache) por IP por hora. */
@@ -56,6 +59,7 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
     ...(options.limits ? { limits: options.limits } : {}),
     ...(options.cloneUrl ? { cloneUrl: options.cloneUrl, allowLocalClone: true } : {}),
     ...(options.job ? { job: options.job } : {}),
+    ...(options.store ? { store: options.store } : {}),
   });
   const limiter = new RateLimiter(options.perIpPerHour ?? 20, 60 * 60_000);
 

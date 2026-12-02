@@ -1,0 +1,66 @@
+# Infra do structcraft online (AWS, CDK)
+
+Fase 0 do plano do structcraft online: o mesmo serviço de hoje (repositórios públicos do GitHub,
+interface e MCP em `/mcp`), sob demanda na AWS em `us-east-1`. Nada fica ligado esperando.
+
+```
+structcraft.dev ─▶ API Gateway (HTTP API, 20 pedidos/s) ─▶ Lambda web ──invoca sem esperar──▶ Lambda de análise
+                                                             │  lê                               │ grava
+                                                             ▼                                   ▼
+                                                   S3 (resultados, KMS) ◀───────────────────────┘
+                                                   DynamoDB (travas com TTL)
+```
+
+- **Lambda web** (`runtime/web.ts`): o `structcraft serve` de sempre, atrás do AWS Lambda Web
+  Adapter. Só lê resultados. Se a análise não termina em 25 s, a tool do MCP responde
+  "em andamento" e a próxima chamada encontra o resultado guardado.
+- **Lambda de análise** (`runtime/worker.ts`): clona em `/tmp`, varre, grava o resultado (sem
+  código-fonte) no S3, apaga o clone e solta a trava. Até 15 min, 4 GB, sem novas tentativas.
+- **S3** cifrado com a chave KMS do projeto: `public/` vence em 7 dias (a web considera vencido
+  em 30 min), `errors/` em 1 dia. Sem acesso público, só HTTPS.
+- **DynamoDB** por pedido: uma trava por repositório, para duas Lambdas web não dispararem a
+  mesma análise. Some sozinha pelo TTL se a análise morrer.
+- **Painel** `structcraft` no CloudWatch (análises por dia, duração, pedidos, erros), logs por 30
+  dias e alarme de orçamento por e-mail (80% do gasto real, 100% da previsão).
+- Sem VPC e sem NAT.
+
+As tabelas de contas, tokens e consentimentos, o SES e o login entram na fase 1.
+
+## Comandos
+
+```bash
+npm ci            # na raiz e em infra/
+npm run verify    # lint, tipos e testes (sem conta AWS)
+npx cdk synth     # gera o CloudFormation em cdk.out/ (sem conta AWS)
+```
+
+## Primeiro deploy (uma vez, por quem administra a conta)
+
+Nada disso roda sozinho: o merge na main não implanta nada.
+
+1. Credenciais de administrador da conta no terminal, região `us-east-1`.
+2. `npx cdk bootstrap aws://<conta>/us-east-1`
+3. `npx cdk deploy StructcraftDeployAccess` cria o acesso do GitHub Actions por OIDC (sem chave
+   guardada). Se a conta já tem o provedor OIDC do GitHub, passe
+   `-c githubOidcProviderArn=<arn>`. A saída `DeployRoleArn` é o papel do deploy.
+4. No GitHub, em Settings → Environments, crie o ambiente `aws` (vale exigir aprovação) e as
+   variáveis do repositório:
+   - `AWS_DEPLOY_ROLE_ARN`: a saída do passo 3
+   - `STRUCTCRAFT_DOMAIN`: `structcraft.dev`
+   - `AWS_HOSTED_ZONE_ID`: o id da zona de structcraft.dev no Route 53
+   - `AWS_BUDGET_EMAIL`: quem recebe o alarme de orçamento
+5. Actions → **Infra AWS** → Run workflow. O deploy constrói a imagem, publica no ECR do
+   bootstrap e cria a stack `StructcraftOnline`. A saída `Url` é o endereço do serviço.
+
+Para testar sem o domínio, deixe `STRUCTCRAFT_DOMAIN` vazio: o serviço fica no endereço padrão
+do API Gateway. Com o domínio, só `https://structcraft.dev` responde, porque o resource do MCP
+precisa bater com a URL.
+
+## Custo
+
+Parado, perto de US$ 3,50 por mês (zona do Route 53, chave KMS e o domínio). Cada análise de
+3 min com 4 GB usa 720 GB-s; a cota gratuita da Lambda cobre perto de 550 por mês. O limite do
+orçamento padrão é US$ 20 (`-c monthlyBudgetUsd=<valor>`).
+
+As Lambdas são x86_64 para a imagem ser construída nos runners comuns do GitHub. ARM deve sair
+mais barato e fica para quando houver métricas de uso.

@@ -1,0 +1,42 @@
+/**
+ * App do CDK. Valores por contexto (`-c chave=valor` ou cdk.json):
+ *   domainName, hostedZoneId  domínio próprio (structcraft.dev) e a zona dele no Route 53
+ *   budgetEmail, monthlyBudgetUsd  alarme de orçamento
+ */
+import { App, Tags } from 'aws-cdk-lib';
+
+import { DeployAccessStack } from '../lib/deploy-access-stack.js';
+import { StructcraftOnlineStack } from '../lib/online-stack.js';
+
+const app = new App();
+const context = (name: string): string | undefined => {
+  const value: unknown = app.node.tryGetContext(name);
+  return typeof value === 'string' && value !== '' ? value : undefined;
+};
+const account = process.env['CDK_DEFAULT_ACCOUNT'];
+const env = { region: 'us-east-1', ...(account ? { account } : {}) };
+
+const domainName = context('domainName');
+const hostedZoneId = context('hostedZoneId');
+const budgetEmail = context('budgetEmail');
+const budget = context('monthlyBudgetUsd');
+const existingProviderArn = context('githubOidcProviderArn');
+
+new StructcraftOnlineStack(app, 'StructcraftOnline', {
+  env,
+  description: 'structcraft online sob demanda (MCP, interface e análises)',
+  ...(domainName ? { domainName } : {}),
+  ...(hostedZoneId ? { hostedZoneId } : {}),
+  ...(budgetEmail ? { budgetEmail } : {}),
+  ...(budget ? { monthlyBudgetUsd: Number(budget) } : {}),
+});
+
+new DeployAccessStack(app, 'StructcraftDeployAccess', {
+  env,
+  description: 'Acesso de deploy do structcraft pelo GitHub Actions (OIDC)',
+  repository: 'vinigomes/structcraft',
+  environment: 'aws',
+  ...(existingProviderArn ? { existingProviderArn } : {}),
+});
+
+Tags.of(app).add('project', 'structcraft');

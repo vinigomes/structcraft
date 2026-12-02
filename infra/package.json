@@ -1,0 +1,24 @@
+{
+  "name": "structcraft-infra",
+  "private": true,
+  "description": "Infraestrutura do structcraft online na AWS (CDK).",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "synth": "cdk synth",
+    "verify": "npm run lint && npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1172.0",
+    "@aws-sdk/client-lambda": "3.1172.0",
+    "@aws-sdk/client-s3": "3.1172.0"
+  },
+  "devDependencies": {
+    "aws-cdk": "2.1148.1",
+    "aws-cdk-lib": "2.277.0",
+    "constructs": "10.8.1"
+  }
+}
