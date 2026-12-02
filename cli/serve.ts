@@ -15,6 +15,7 @@ import {
 import { buildPayload, renderAppHtml } from '../core/report/html.js';
 import { redactUrl } from '../core/security/redact.js';
 import { renderLanding, renderLoading } from '../core/site/landing.js';
+import { renderPrivacy, renderTerms } from '../core/site/legal.js';
 import { TOOL_VERSION } from '../core/version.js';
 import { createRemoteMcpServer } from '../mcp/remote.js';
 import type { CliIO } from './program.js';
@@ -32,6 +33,8 @@ export interface ServeOptions {
   cloneUrl?: (ref: RepoRef) => string;
   /** Análises novas (sem cache) por IP por hora. */
   perIpPerHour?: number;
+  /** Token de verificação de domínio do diretório de apps do ChatGPT (servido em /.well-known). */
+  openaiAppsChallenge?: string;
 }
 
 export interface RunningServer {
@@ -40,6 +43,9 @@ export interface RunningServer {
   analyzer: RemoteAnalyzer;
   close(): Promise<void>;
 }
+
+/** Caminho em que o diretório de apps do ChatGPT procura o token de verificação do domínio. */
+export const OPENAI_CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
 
 /**
  * Modo online: analisa repositórios PÚBLICOS do GitHub e expõe o MCP via Streamable HTTP em /mcp.
@@ -71,6 +77,13 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
     const path = url.pathname;
 
     if (path === '/health') return send(res, 200, 'text/plain; charset=utf-8', 'ok');
+
+    if (path === OPENAI_CHALLENGE_PATH && req.method === 'GET') {
+      const token = options.openaiAppsChallenge?.trim();
+      return token
+        ? send(res, 200, 'text/plain; charset=utf-8', token)
+        : sendJson(res, 404, { error: 'Não encontrado' });
+    }
 
     if (path === '/mcp') {
       if (req.method !== 'POST') {
@@ -107,6 +120,13 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
           ...(options.demoUrl ? { demoUrl: options.demoUrl } : {}),
         }),
       );
+    }
+
+    if (path === '/privacidade.html') {
+      return send(res, 200, 'text/html; charset=utf-8', renderPrivacy({ repoUrl: REPO_URL }));
+    }
+    if (path === '/termos.html') {
+      return send(res, 200, 'text/html; charset=utf-8', renderTerms({ repoUrl: REPO_URL }));
     }
 
     if (path === '/go') {
@@ -286,26 +306,41 @@ export function serveSubcommand(io: CliIO, setExit: (code: number) => void): Com
         process.env['STRUCTCRAFT_DEMO_URL'] ?? '',
       ),
     )
-    .action(async (opts: { port: string; host: string; publicUrl: string; demoUrl: string }) => {
-      try {
-        const running = await startServe({
-          port: Number(opts.port),
-          host: opts.host,
-          ...(opts.publicUrl ? { publicUrl: opts.publicUrl } : {}),
-          ...(opts.demoUrl ? { demoUrl: opts.demoUrl } : {}),
-        });
-        io.stdout(`StructCraft online em ${running.url} (MCP em ${running.url}mcp)\n`);
-        await new Promise<void>((done) => {
-          const stop = () => {
-            void running.close().then(done);
-          };
-          process.once('SIGINT', stop);
-          process.once('SIGTERM', stop);
-        });
-        setExit(0);
-      } catch (error) {
-        io.stderr(`Erro: ${redactUrl(error instanceof Error ? error.message : String(error))}\n`);
-        setExit(1);
-      }
-    });
+    .addOption(
+      new Option(
+        '--openai-apps-challenge <token>',
+        'token de verificação de domínio do diretório do ChatGPT',
+      ).default(process.env['OPENAI_APPS_CHALLENGE'] ?? ''),
+    )
+    .action(
+      async (opts: {
+        port: string;
+        host: string;
+        publicUrl: string;
+        demoUrl: string;
+        openaiAppsChallenge: string;
+      }) => {
+        try {
+          const running = await startServe({
+            port: Number(opts.port),
+            host: opts.host,
+            ...(opts.publicUrl ? { publicUrl: opts.publicUrl } : {}),
+            ...(opts.demoUrl ? { demoUrl: opts.demoUrl } : {}),
+            ...(opts.openaiAppsChallenge ? { openaiAppsChallenge: opts.openaiAppsChallenge } : {}),
+          });
+          io.stdout(`StructCraft online em ${running.url} (MCP em ${running.url}mcp)\n`);
+          await new Promise<void>((done) => {
+            const stop = () => {
+              void running.close().then(done);
+            };
+            process.once('SIGINT', stop);
+            process.once('SIGTERM', stop);
+          });
+          setExit(0);
+        } catch (error) {
+          io.stderr(`Erro: ${redactUrl(error instanceof Error ? error.message : String(error))}\n`);
+          setExit(1);
+        }
+      },
+    );
 }

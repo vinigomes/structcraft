@@ -218,7 +218,7 @@ npx structcraft check . --format github</pre>
 
 <div class="wrap">
 <footer>
-  StructCraft é open source (MIT ou Apache-2.0). Reimplementação independente, baseada em conceitos publicados: matriz de dependências, levelização e componentes fortemente conexos. <a href="${esc(o.repoUrl)}">Código no GitHub</a>.
+  StructCraft é open source (MIT ou Apache-2.0). Reimplementação independente, baseada em conceitos publicados: matriz de dependências, levelização e componentes fortemente conexos. <a href="${esc(o.repoUrl)}">Código no GitHub</a> · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a>.
 </footer>
 </div>
 <script>

@@ -257,6 +257,8 @@ O plugin traz o servidor MCP local (via `npx structcraft@<versão> mcp`, na past
 
 Para o diretório de plugins do Claude há uma versão só com a skill e o comando, sem o servidor embutido, em [`integrations/claude-directory`](integrations/claude-directory/README.md). Ela pede o servidor local à parte, com `claude mcp add --scope user structcraft -- npx -y structcraft mcp`. Instale uma das duas, não as duas.
 
+O guia para enviar o MCP online ao diretório de apps do ChatGPT (campos do formulário, casos de teste e verificação de domínio) está em [`integrations/chatgpt`](integrations/chatgpt/README.md).
+
 ### Claude Desktop (extensão de um clique)
 
 1. Baixe o `structcraft-<versão>.mcpb` nas [Releases](https://github.com/vinigomes/structcraft/releases).

@@ -16,3 +16,6 @@ services:
       # Opcional: URL pública fixa (ex.: domínio próprio). Sem ela, é deduzida do pedido.
       - key: STRUCTCRAFT_PUBLIC_URL
         sync: false
+      # Token de verificação de domínio do diretório de apps do ChatGPT (/.well-known/openai-apps-challenge).
+      - key: OPENAI_APPS_CHALLENGE
+        sync: false

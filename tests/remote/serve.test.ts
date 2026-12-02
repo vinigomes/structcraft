@@ -67,6 +67,7 @@ beforeAll(async () => {
     host: '127.0.0.1',
     cloneUrl: (ref) => join(work, ref.owner, ref.repo),
     perIpPerHour: 3,
+    openaiAppsChallenge: 'token-de-teste-123',
   });
 });
 
@@ -103,6 +104,26 @@ describe('structcraft serve', () => {
     expect(home.status).toBe(200);
     expect(await home.text()).toContain('Repositório privado? Rode na sua máquina');
     expect((await fetch(`${running.url}health`)).status).toBe(200);
+  });
+
+  it('serve o token de verificação de domínio do diretório do ChatGPT', async () => {
+    const res = await fetch(`${running.url}.well-known/openai-apps-challenge`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/plain');
+    expect(await res.text()).toBe('token-de-teste-123');
+  });
+
+  it('serve a política de privacidade e os termos de uso', async () => {
+    for (const [path, title] of [
+      ['privacidade.html', 'Política de privacidade'],
+      ['termos.html', 'Termos de uso'],
+    ]) {
+      const res = await fetch(`${running.url}${path}`);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(html).toContain(title);
+      expect(html).toContain('github.com/vinigomes/structcraft/issues');
+    }
   });
 
   it('analisa um repositório e depois serve a interface com o modelo', async () => {
