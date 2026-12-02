@@ -79,7 +79,7 @@ describe('RemoteAnalyzer', () => {
     ref: { owner: 'a', repo: 'b' },
     sha: '0'.repeat(40),
     model: { schemaVersion: 1, workspace: key, nodes: [], edges: [], findings: [] },
-    config: {} as never,
+    config: {},
     files: 0,
     analyzedAt: Date.now(),
   });
