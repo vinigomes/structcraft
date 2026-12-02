@@ -4,9 +4,25 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
 
 import { scanWorkspace } from '../extract/scan.js';
+import type { Model } from '../model/types.js';
 import { stableStringify } from '../serialize.js';
-import { pathField } from './shared.js';
+import { pathField, repoNames } from './shared.js';
 import { defineCommand } from './types.js';
+
+function summarize(model: Model, repos: string[]) {
+  const count = (kind: string) => model.nodes.filter((n) => n.kind === kind).length;
+  const findings: Record<string, number> = {};
+  for (const f of model.findings) findings[f.kind] = (findings[f.kind] ?? 0) + 1;
+  return {
+    workspace: model.workspace,
+    repos,
+    files: count('file'),
+    folders: count('folder') + count('submodule'),
+    packages: count('package'),
+    edges: model.edges.length,
+    findings,
+  };
+}
 
 export const scanCommand = defineCommand({
   name: 'scan',
@@ -27,10 +43,9 @@ export const scanCommand = defineCommand({
     modelPath: z.string().optional(),
   }),
   run(input, ctx) {
+    // Análise guardada: só resume o modelo, sem varrer nem gravar nada.
+    if (ctx.source) return Promise.resolve(summarize(ctx.source.model, repoNames(ctx.source.model)));
     const { model, workspace } = scanWorkspace(resolve(ctx.cwd, input.path));
-    const count = (kind: string) => model.nodes.filter((n) => n.kind === kind).length;
-    const findings: Record<string, number> = {};
-    for (const f of model.findings) findings[f.kind] = (findings[f.kind] ?? 0) + 1;
 
     let modelPath: string | undefined;
     if (input.save) {
@@ -43,13 +58,10 @@ export const scanCommand = defineCommand({
       modelPath = rel && !rel.startsWith('..') ? rel : out;
     }
     return Promise.resolve({
-      workspace: model.workspace,
-      repos: workspace.repos.map((r) => r.name),
-      files: count('file'),
-      folders: count('folder') + count('submodule'),
-      packages: count('package'),
-      edges: model.edges.length,
-      findings,
+      ...summarize(
+        model,
+        workspace.repos.map((r) => r.name),
+      ),
       ...(modelPath ? { modelPath } : {}),
     });
   },

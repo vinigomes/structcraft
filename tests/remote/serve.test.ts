@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { startServe, type RunningServer } from '../../cli/serve.js';
-import { parseRepo } from '../../core/remote/github.js';
+import { parseRepo, runAnalysisJob } from '../../core/remote/github.js';
 import { FIXTURES_DIR } from '../helpers/golden.js';
 
 /** Repos git locais no lugar do GitHub: os testes não dependem de internet. */
@@ -193,5 +193,53 @@ describe('MCP remoto (Streamable HTTP)', () => {
       params: { name: 'structcraft_tree', arguments: { repo: '/etc' } },
     });
     expect(bad.result?.isError).toBe(true);
+  });
+});
+
+describe('MCP remoto com análise demorada', () => {
+  it('responde "em andamento" sem erro e depois entrega o resultado guardado', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((ok) => {
+      release = ok;
+    });
+    const slow = await startServe({
+      port: 0,
+      host: '127.0.0.1',
+      toolWaitMs: 20,
+      cloneUrl: (ref) => join(work, ref.owner, ref.repo),
+      job: async (ref) => {
+        await gate;
+        return runAnalysisJob(ref, {
+          cloneUrl: (r) => join(work, r.owner, r.repo),
+          allowLocalClone: true,
+        });
+      },
+    });
+    const call = async () => {
+      const res = await fetch(`${slow.url}mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'structcraft_cycles', arguments: { repo: 'acme/layers' } },
+        }),
+      });
+      return (await res.json()) as {
+        result?: { isError?: boolean; structuredContent?: Record<string, unknown> };
+      };
+    };
+    try {
+      const first = await call();
+      expect(first.result?.isError).toBeFalsy();
+      expect(first.result?.structuredContent?.['status']).toBe('em-andamento');
+      release();
+      await slow.analyzer.analyze({ owner: 'acme', repo: 'layers' });
+      const second = await call();
+      expect(second.result?.structuredContent?.['cycles']).toHaveLength(1);
+    } finally {
+      await slow.close();
+    }
   });
 });
