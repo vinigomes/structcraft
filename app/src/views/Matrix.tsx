@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { aggregateVisible, pairKey } from '../../../core/analysis/aggregate.js';
 import type { EdgeFilter, Hierarchy } from '../../../core/analysis/hierarchy.js';
-import { cssVar, matrixRows, type LevelCache } from '../lib/derive.js';
+import { cssColor, cssVar, matrixRows, type LevelCache } from '../lib/derive.js';
+import { useThemeVersion } from '../lib/theme.js';
 
 interface Props {
   h: Hierarchy;
@@ -32,6 +33,7 @@ export function Matrix(props: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ w: 800, h: 600, x: 0, y: 0 });
+  const theme = useThemeVersion();
   const [hover, setHover] = useState<{ row: number; col: number; clientX: number; clientY: number } | null>(
     null,
   );
@@ -103,16 +105,20 @@ export function Matrix(props: Props) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const c = {
-      paper: cssVar('--paper-raised'),
-      sunk: cssVar('--paper-sunk'),
-      rule: cssVar('--rule'),
-      ink: cssVar('--ink'),
-      graphite: cssVar('--graphite'),
-      soft: cssVar('--graphite-soft'),
-      select: cssVar('--select'),
-      cinnabar: cssVar('--cinnabar'),
+      paper: cssColor('--paper-raised'),
+      sunk: cssColor('--paper-sunk'),
+      rule: cssColor('--rule'),
+      ink: cssColor('--ink'),
+      graphite: cssColor('--graphite'),
+      soft: cssColor('--graphite-soft'),
+      select: cssColor('--select'),
+      selectBand: cssColor('--select-band'),
+      selectWash: cssColor('--select-wash'),
+      cinnabar: cssColor('--cinnabar'),
+      cellDown: cssColor('--cell-down'),
+      cellUp: cssColor('--cell-up'),
       font: cssVar('--font'),
-      strata: [0, 1, 2, 3, 4, 5].map((i) => cssVar(`--strata-${i}`)),
+      strata: [0, 1, 2, 3, 4, 5].map((i) => cssColor(`--strata-${i}`)),
     };
 
     const ox = labelWidth + GUTTER; // origem da grade
@@ -134,7 +140,7 @@ export function Matrix(props: Props) {
 
     // faixas da linha/coluna selecionada
     if (selectedRow >= 0) {
-      ctx.fillStyle = 'rgba(48,64,143,0.07)';
+      ctx.fillStyle = c.selectBand;
       ctx.fillRect(ox - viewport.x, cy(selectedRow), m * CELL, CELL);
       if (selectedCol >= 0) ctx.fillRect(cx(selectedCol), oy - viewport.y, CELL, n * CELL);
     }
@@ -167,8 +173,10 @@ export function Matrix(props: Props) {
         if (!e) continue;
         const upward = col < k;
         const t = Math.log(1 + e.weight) / Math.log(1 + maxWeight);
-        ctx.fillStyle = upward ? `rgba(179,48,42,${0.18 + 0.6 * t})` : `rgba(48,64,143,${0.08 + 0.42 * t})`;
+        ctx.fillStyle = upward ? c.cellUp : c.cellDown;
+        ctx.globalAlpha = upward ? 0.18 + 0.6 * t : 0.08 + 0.42 * t;
         ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+        ctx.globalAlpha = 1;
         ctx.fillStyle = upward || t > 0.6 ? '#fff' : c.ink;
         ctx.fillText(e.weight > 999 ? '1k+' : String(e.weight), x + CELL / 2, y + CELL / 2 + 0.5);
       }
@@ -232,7 +240,7 @@ export function Matrix(props: Props) {
       if (!row) continue;
       const y = cy(r);
       if (r === selectedRow) {
-        ctx.fillStyle = 'rgba(48,64,143,0.12)';
+        ctx.fillStyle = c.selectWash;
         ctx.fillRect(0, y, ox, CELL);
       }
       // faixas dos grupos (réguas verticais por profundidade)
@@ -285,7 +293,7 @@ export function Matrix(props: Props) {
     ctx.fillStyle = c.graphite;
     ctx.font = `500 12px ${c.font}`;
     ctx.fillText(`${agg.nodes.length} itens, ${agg.edges.length} dependências`, 10, oy - 12);
-  }, [viewport, rows, cols, colOfRow, agg, maxWeight, labelWidth, n, m, h, selected, selectedCell]);
+  }, [viewport, rows, cols, colOfRow, agg, maxWeight, labelWidth, n, m, h, selected, selectedCell, theme]);
 
   // ---------- interação ----------
   const hit = (clientX: number, clientY: number) => {
@@ -367,11 +375,17 @@ export function Matrix(props: Props) {
       )}
       <div className="matrix-legend" aria-hidden="true">
         <span>
-          <span className="swatch" style={{ background: 'rgba(48,64,143,0.4)' }} />
+          <span
+            className="swatch"
+            style={{ background: 'color-mix(in srgb, var(--cell-down) 40%, transparent)' }}
+          />
           linha depende da coluna
         </span>
         <span>
-          <span className="swatch" style={{ background: 'rgba(179,48,42,0.7)' }} />
+          <span
+            className="swatch"
+            style={{ background: 'color-mix(in srgb, var(--cell-up) 70%, transparent)' }}
+          />
           dependência para cima (ciclo)
         </span>
         <span>

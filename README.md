@@ -59,7 +59,7 @@ Todo comando aceita `--json` (saída determinística) e `--help`.
 - **Evolução**: ciclos, violações, excesso e tamanho commit a commit, com o que melhorou e o que piorou. Aparece depois de rodar `structcraft history` (veja abaixo).
 - **Simulação**: mova, renomeie, mescle, extraia ou corte dependências num modelo virtual e veja ciclos, violações e excesso antes e depois. Exporte o plano em Markdown e JSON.
 
-No modo `ui`, clique em `arquivo:linha` para abrir no VS Code (`code -g`; troque com `STRUCTCRAFT_EDITOR`). Busca rápida com `Ctrl+K`.
+No modo `ui`, clique em `arquivo:linha` para abrir no VS Code (`code -g`; troque com `STRUCTCRAFT_EDITOR`). Busca rápida com `Ctrl+K`. A interface tem tema claro e escuro e segue o tema do sistema.
 
 `structcraft report` gera a mesma interface num único arquivo HTML, com o modelo embutido, para anexar num MR ou mandar para alguém.
 

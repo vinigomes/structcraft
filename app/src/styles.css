@@ -6,25 +6,47 @@
   StructCraft — tokens
   Papel-ardósia e tinta mineral; cinábrio só para o que está errado (ciclos e violações);
   a rampa de estratos aparece apenas no gutter de níveis.
+
+  Temas: claro (padrão), escuro e alto contraste. O relatório segue o tema do sistema;
+  data-theme no <html> força um tema ("light", "dark", "hc-dark", "hc-light").
+  As superfícies (--paper*, --rule, --ink, --graphite*) vêm de --t-*, para que o painel do
+  VS Code (data-host="vscode") possa trocá-las pelas cores do tema do editor.
 */
 :root {
-  --paper: #ecefea;
-  --paper-raised: #f6f7f4;
-  --paper-sunk: #e1e5df;
-  --rule: #c9d0c9;
-  --ink: #1f2b30;
-  --graphite: #5d6b70;
-  --graphite-soft: #8a979a;
+  --t-paper: #ecefea;
+  --t-paper-raised: #f6f7f4;
+  --t-paper-sunk: #e1e5df;
+  --t-rule: #c9d0c9;
+  --t-ink: #1f2b30;
+  --t-graphite: #5d6b70;
+  --t-graphite-soft: #8a979a;
   --select: #30408f;
   --select-wash: rgba(48, 64, 143, 0.12);
+  --select-band: rgba(48, 64, 143, 0.07);
   --cinnabar: #b3302a;
   --cinnabar-wash: rgba(179, 48, 42, 0.14);
+  --cell-down: #30408f;
+  --cell-up: #b3302a;
+  --on-accent: #ffffff;
+  --sim-a: #30408f;
+  --sim-b: #3a4b9e;
+  --scrim: rgba(31, 43, 48, 0.25);
+  --shadow: rgba(31, 43, 48, 0.22);
   --strata-0: #c9a45c;
   --strata-1: #a9a868;
   --strata-2: #86a379;
   --strata-3: #5f9787;
   --strata-4: #3f8189;
   --strata-5: #2f6a7d;
+  color-scheme: light;
+
+  --paper: var(--t-paper);
+  --paper-raised: var(--t-paper-raised);
+  --paper-sunk: var(--t-paper-sunk);
+  --rule: var(--t-rule);
+  --ink: var(--t-ink);
+  --graphite: var(--t-graphite);
+  --graphite-soft: var(--t-graphite-soft);
 
   --font: 'Barlow Semi Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
   --step--1: 0.8125rem;
@@ -33,7 +55,118 @@
   --step-2: 1.5rem;
   --radius-control: 3px;
   --radius-panel: 6px;
-  color-scheme: light;
+}
+
+/* tema escuro: ardósia noturna; os dois blocos abaixo têm de ser iguais (há teste) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --t-paper: #161b1e;
+    --t-paper-raised: #1d2427;
+    --t-paper-sunk: #262e32;
+    --t-rule: #343e43;
+    --t-ink: #dde3e2;
+    --t-graphite: #9eabae;
+    --t-graphite-soft: #74838a;
+    --select: #8d9df2;
+    --select-wash: rgba(141, 157, 242, 0.18);
+    --select-band: rgba(141, 157, 242, 0.09);
+    --cinnabar: #f0806f;
+    --cinnabar-wash: rgba(240, 128, 111, 0.16);
+    --cell-down: #6f83ea;
+    --cell-up: #e0544a;
+    --on-accent: #10141c;
+    --sim-a: #34418a;
+    --sim-b: #2b3672;
+    --scrim: rgba(0, 0, 0, 0.5);
+    --shadow: rgba(0, 0, 0, 0.5);
+    --strata-0: #d6b46e;
+    --strata-1: #bab877;
+    --strata-2: #97b688;
+    --strata-3: #70ae9d;
+    --strata-4: #5aa2ad;
+    --strata-5: #6694c0;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'],
+:root[data-theme='hc-dark'] {
+  --t-paper: #161b1e;
+  --t-paper-raised: #1d2427;
+  --t-paper-sunk: #262e32;
+  --t-rule: #343e43;
+  --t-ink: #dde3e2;
+  --t-graphite: #9eabae;
+  --t-graphite-soft: #74838a;
+  --select: #8d9df2;
+  --select-wash: rgba(141, 157, 242, 0.18);
+  --select-band: rgba(141, 157, 242, 0.09);
+  --cinnabar: #f0806f;
+  --cinnabar-wash: rgba(240, 128, 111, 0.16);
+  --cell-down: #6f83ea;
+  --cell-up: #e0544a;
+  --on-accent: #10141c;
+  --sim-a: #34418a;
+  --sim-b: #2b3672;
+  --scrim: rgba(0, 0, 0, 0.5);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --strata-0: #d6b46e;
+  --strata-1: #bab877;
+  --strata-2: #97b688;
+  --strata-3: #70ae9d;
+  --strata-4: #5aa2ad;
+  --strata-5: #6694c0;
+  color-scheme: dark;
+}
+
+/* alto contraste: preto/branco, contornos fortes, acentos mais saturados */
+:root[data-theme='hc-dark'] {
+  --t-paper: #000000;
+  --t-paper-raised: #000000;
+  --t-paper-sunk: #1a1a1a;
+  --t-rule: #6fc3df;
+  --t-ink: #ffffff;
+  --t-graphite: #e0e0e0;
+  --t-graphite-soft: #b0b0b0;
+  --select: #7fb2ff;
+  --select-wash: rgba(127, 178, 255, 0.28);
+  --select-band: rgba(127, 178, 255, 0.16);
+  --cinnabar: #ff8a7a;
+  --cinnabar-wash: rgba(255, 138, 122, 0.24);
+  --cell-down: #4f7fe8;
+  --cell-up: #e8473a;
+  --on-accent: #000000;
+}
+
+:root[data-theme='hc-light'] {
+  --t-paper: #ffffff;
+  --t-paper-raised: #ffffff;
+  --t-paper-sunk: #e8e8e8;
+  --t-rule: #0f4a85;
+  --t-ink: #000000;
+  --t-graphite: #292929;
+  --t-graphite-soft: #4d4d4d;
+  --select: #0f4a85;
+  --select-wash: rgba(15, 74, 133, 0.2);
+  --select-band: rgba(15, 74, 133, 0.1);
+  --cinnabar: #a51d10;
+  --cinnabar-wash: rgba(165, 29, 16, 0.18);
+  --cell-down: #0f4a85;
+  --cell-up: #a51d10;
+}
+
+/*
+  Painel do VS Code: fundo, texto e bordas vêm do tema ativo do editor (variáveis --vscode-*,
+  atualizadas ao vivo pelo VS Code). Se alguma faltar, vale a cor do tema acima.
+*/
+:root[data-host='vscode'] {
+  --paper: var(--vscode-sideBar-background, var(--t-paper));
+  --paper-raised: var(--vscode-editor-background, var(--t-paper-raised));
+  --rule: var(--vscode-panel-border, var(--vscode-contrastBorder, var(--t-rule)));
+  --ink: var(--vscode-foreground, var(--t-ink));
+  --graphite: var(--vscode-descriptionForeground, var(--t-graphite));
+  --graphite-soft: var(--vscode-disabledForeground, var(--t-graphite-soft));
+  --paper-sunk: color-mix(in srgb, var(--ink) 9%, var(--paper-raised));
 }
 
 * {
@@ -156,7 +289,7 @@ select {
 .btn.primary {
   background: var(--select);
   border-color: var(--select);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .btn.danger {
@@ -193,7 +326,7 @@ select {
   gap: 1rem;
   padding: 0.35rem 0.875rem;
   color: #fff;
-  background: repeating-linear-gradient(-45deg, var(--select) 0 10px, #3a4b9e 10px 20px);
+  background: repeating-linear-gradient(-45deg, var(--sim-a) 0 10px, var(--sim-b) 10px 20px);
   font-size: var(--step--1);
 }
 
@@ -479,7 +612,7 @@ select {
   align-items: center;
   gap: 0.9rem;
   padding: 0.35rem 0.7rem;
-  background: rgba(246, 247, 244, 0.94);
+  background: color-mix(in srgb, var(--paper-raised) 94%, transparent);
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
   font-size: var(--step--1);
@@ -503,7 +636,7 @@ select {
   max-width: 28rem;
   padding: 0.35rem 0.55rem;
   background: var(--ink);
-  color: #fff;
+  color: var(--paper-raised);
   border-radius: var(--radius-control);
   font-size: var(--step--1);
 }
@@ -570,7 +703,7 @@ svg text {
   justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
-  background: rgba(31, 43, 48, 0.25);
+  background: var(--scrim);
 }
 
 .palette {
@@ -578,7 +711,7 @@ svg text {
   background: var(--paper-raised);
   border: 1px solid var(--rule);
   border-radius: var(--radius-panel);
-  box-shadow: 0 18px 40px rgba(31, 43, 48, 0.22);
+  box-shadow: 0 18px 40px var(--shadow);
   overflow: hidden;
 }
 

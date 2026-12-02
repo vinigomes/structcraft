@@ -119,7 +119,14 @@ export function Neighborhood({ h, edgeFilter, node, showExternal, onSelectNode }
         {side(right, cx + BOX_W + 130, 'out')}
         <g transform={`translate(${cx},${cy})`}>
           <rect width={BOX_W} height={BOX_H} rx={3} fill="var(--ink)" />
-          <text x={BOX_W / 2} y={17} fontSize={13} fontWeight={600} fill="#fff" textAnchor="middle">
+          <text
+            x={BOX_W / 2}
+            y={17}
+            fontSize={13}
+            fontWeight={600}
+            fill="var(--paper-raised)"
+            textAnchor="middle"
+          >
             {clip(h.label(node), 30)}
           </text>
         </g>
