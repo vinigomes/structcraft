@@ -26,6 +26,9 @@ update('integrations/claude-desktop/manifest.json', (d) => {
 update('integrations/claude-code/.claude-plugin/plugin.json', (d) => {
   d.version = version;
 });
+update('integrations/claude-directory/.claude-plugin/plugin.json', (d) => {
+  d.version = version;
+});
 // O diretório de plugins do Claude só aceita código que ele consegue conferir: fixa a versão do npx.
 update('integrations/claude-code/.mcp.json', (d) => {
   const server = d.mcpServers.structcraft;
