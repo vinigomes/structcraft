@@ -13,6 +13,8 @@ batem com o que o gate de CI e o servidor MCP mostram.
 - **Matriz de estrutura.** `StructCraft: Abrir matriz de estrutura` abre a interface completa: matriz de
   dependências levelizada, mapa nivelado, camadas, achados e simulação de refatoração. Clicar numa
   dependência abre o arquivo na linha certa.
+- **No tema do editor.** O painel segue o tema do VS Code (claro, escuro ou alto contraste) e troca junto
+  com ele.
 - **Sempre atualizado.** Analisa ao abrir a pasta e de novo ao salvar, em segundo plano.
 - **Barra de status** com o resumo (ciclos e violações); um clique abre a matriz.
 

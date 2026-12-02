@@ -2,7 +2,7 @@
   "name": "structcraft",
   "displayName": "StructCraft",
   "description": "Estrutura e arquitetura do código no editor: ciclos e violações de camadas como avisos, e a matriz de dependências num painel.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "vinigomes",
   "license": "SEE LICENSE IN LICENSE.md",
   "author": "Vinícius Roggia Gomes",

@@ -47,6 +47,30 @@ export const FETCH_SHIM = `(function () {
   };
 })();`;
 
+/**
+ * Roda logo após abrir o <body>: traduz a classe que o VS Code põe no body (vscode-light,
+ * vscode-dark, vscode-high-contrast, vscode-high-contrast-light) para data-theme no <html>, e
+ * acompanha a troca de tema ao vivo. Sem classe reconhecida, fica no escuro.
+ */
+export const THEME_SCRIPT = `(function () {
+  var root = document.documentElement;
+  var body = document.body;
+  function kind() {
+    var c = body.classList;
+    if (c.contains('vscode-high-contrast-light')) return 'hc-light';
+    if (c.contains('vscode-high-contrast')) return 'hc-dark';
+    if (c.contains('vscode-light')) return 'light';
+    return 'dark';
+  }
+  function apply() {
+    var k = kind();
+    if (root.getAttribute('data-theme') !== k) root.setAttribute('data-theme', k);
+  }
+  root.setAttribute('data-host', 'vscode');
+  apply();
+  new MutationObserver(apply).observe(body, { attributes: true, attributeFilter: ['class'] });
+})();`;
+
 export function contentSecurityPolicy(opts: WebviewHtmlOptions): string {
   return [
     "default-src 'none'",
@@ -66,14 +90,32 @@ export function webviewHtml(template: string, payload: UiPayload, opts: WebviewH
   }
   const dataTag = template.indexOf(DATA_SCRIPT_TAG);
   if (dataTag === -1 || dataTag > appTag) throw new Error('Template da interface sem bloco de dados');
+  const htmlTag = /^(?:<!doctype html>\s*)?<html\b[^>]*>/i.exec(template);
+  if (!htmlTag) throw new Error('Template da interface sem <html>');
+  // O script principal (módulo, roda depois do parse) fica no <head>; o <body> vem depois dele.
+  const appEnd = template.indexOf('</script>', appTag);
+  const bodyMatch = appEnd === -1 ? null : /<body\b[^>]*>/i.exec(template.slice(appEnd));
+  if (!bodyMatch) throw new Error('Template da interface sem <body>');
+  const bodyEnd = appEnd + bodyMatch.index + bodyMatch[0].length;
 
   const head =
     `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(opts)}" />\n` +
     `<script nonce="${opts.nonce}">${FETCH_SHIM}</script>\n`;
 
+  // Escuro até o script de tema ler a classe do VS Code (o padrão do painel é o tema escuro).
+  const htmlOpen = htmlTag[0].replace(/<html\b/i, '<html data-theme="dark" data-host="vscode"');
+  const themeScript = `\n<script nonce="${opts.nonce}">${THEME_SCRIPT}</script>`;
+
   // Edita só as posições conhecidas: o script principal contém "<script" dentro de strings do React.
-  const withHead = template.slice(0, dataTag) + head + template.slice(dataTag, appTag);
-  const withApp = `${withHead}<script type="module" nonce="${opts.nonce}">${template.slice(appTag + APP_SCRIPT_TAG.length)}`;
+  const withApp =
+    htmlOpen +
+    template.slice(htmlTag[0].length, dataTag) +
+    head +
+    template.slice(dataTag, appTag) +
+    `<script type="module" nonce="${opts.nonce}">` +
+    template.slice(appTag + APP_SCRIPT_TAG.length, bodyEnd) +
+    themeScript +
+    template.slice(bodyEnd);
   const title = `${payload.model.workspace} — StructCraft`.replace(/[<&]/g, '');
   return withApp
     .replace(PAYLOAD_PLACEHOLDER, () => serializePayload(payload))
