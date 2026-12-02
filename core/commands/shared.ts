@@ -8,7 +8,7 @@ import { scanWorkspace } from '../extract/scan.js';
 import { loadWorkspace } from '../extract/workspace.js';
 import type { StructcraftConfig } from '../model/config.js';
 import type { Model } from '../model/types.js';
-import type { CommandContext } from './types.js';
+import type { AnalysisSource, CommandContext } from './types.js';
 
 export const pathField = z
   .string()
@@ -29,6 +29,7 @@ export interface Loaded {
 
 /** Carrega o modelo (de model.json ou varrendo) e a configuração do workspace. */
 export function loadModel(input: { path: string; model?: string | undefined }, ctx: CommandContext): Loaded {
+  if (ctx.source) return fromSource(ctx.source);
   const target = resolve(ctx.cwd, input.path);
   if (input.model) {
     const modelPath = resolve(ctx.cwd, input.model);
@@ -42,6 +43,21 @@ export function loadModel(input: { path: string; model?: string | undefined }, c
   }
   const { model, workspace, roots } = scanWorkspace(target);
   return { model, config: workspace.config, hierarchy: new Hierarchy(model), roots };
+}
+
+/** Análise guardada: sem disco. As raízes só carregam os nomes dos repos (não há pasta). */
+export function fromSource(source: AnalysisSource): Loaded {
+  const { model, config } = source;
+  const roots = Object.fromEntries(repoNames(model).map((name) => [name, '']));
+  return { model, config, hierarchy: new Hierarchy(model), roots };
+}
+
+/** Nomes dos repos do modelo, em ordem estável. */
+export function repoNames(model: Model): string[] {
+  return model.nodes
+    .filter((n) => n.kind === 'repo')
+    .map((n) => n.name)
+    .sort();
 }
 
 /** Filtro das análises estruturais (ciclos, níveis, excesso): type-only fica de fora por padrão. */

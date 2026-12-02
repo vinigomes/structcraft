@@ -14,7 +14,7 @@ import {
 import { loadWorkspace } from '../extract/workspace.js';
 import { stableStringify } from '../serialize.js';
 import { loadModel, modelField, pathField } from './shared.js';
-import { defineCommand } from './types.js';
+import { defineCommand, type CommandContext } from './types.js';
 
 const baselineField = z
   .string()
@@ -24,6 +24,21 @@ const baselineField = z
 function baselinePath(input: { path: string; baseline?: string | undefined }, cwd: string): string {
   if (input.baseline) return resolve(cwd, input.baseline);
   return join(loadWorkspace(resolve(cwd, input.path)).rootDir, '.structcraft', 'baseline.json');
+}
+
+/** Baseline do disco ou, numa análise guardada, o que veio do repo junto com ela. */
+function readBaseline(
+  input: { path: string; baseline?: string | undefined },
+  ctx: CommandContext,
+): { baseline: Baseline; baselineFound: boolean } {
+  const empty: Baseline = { schemaVersion: 1, entries: [] };
+  if (ctx.source) {
+    const saved = ctx.source.baseline;
+    return { baseline: saved ?? empty, baselineFound: saved !== undefined };
+  }
+  const file = baselinePath(input, ctx.cwd);
+  if (!existsSync(file)) return { baseline: empty, baselineFound: false };
+  return { baseline: JSON.parse(readFileSync(file, 'utf8')) as Baseline, baselineFound: true };
 }
 
 export const baselineSaveCommand = defineCommand({
@@ -76,11 +91,7 @@ export const checkCommand = defineCommand({
   }),
   run(input, ctx) {
     const loaded = loadModel(input, ctx);
-    const file = baselinePath(input, ctx.cwd);
-    const baselineFound = existsSync(file);
-    const baseline: Baseline = baselineFound
-      ? (JSON.parse(readFileSync(file, 'utf8')) as Baseline)
-      : { schemaVersion: 1, entries: [] };
+    const { baseline, baselineFound } = readBaseline(input, ctx);
     const current = structuralFindings(loaded.hierarchy, loaded.config);
     const cmp = compareWithBaseline(current, baseline);
 

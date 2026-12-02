@@ -9,6 +9,7 @@ import {
   parseRepo,
   RemoteAnalyzer,
   RemoteError,
+  type AnalysisJob,
   type RemoteLimits,
   type RepoRef,
 } from '../core/remote/github.js';
@@ -30,6 +31,10 @@ export interface ServeOptions {
   limits?: RemoteLimits;
   /** Só para testes: troca a origem dos clones. */
   cloneUrl?: (ref: RepoRef) => string;
+  /** Só para testes: troca o job de análise. */
+  job?: AnalysisJob;
+  /** Quanto as tools do MCP esperam a análise antes de responder "em andamento". */
+  toolWaitMs?: number;
   /** Análises novas (sem cache) por IP por hora. */
   perIpPerHour?: number;
 }
@@ -47,7 +52,11 @@ export interface RunningServer {
  */
 export async function startServe(options: ServeOptions): Promise<RunningServer> {
   const registry: CommandRegistry = createRegistry();
-  const analyzer = new RemoteAnalyzer(options.limits, options.cloneUrl, options.cloneUrl !== undefined);
+  const analyzer = new RemoteAnalyzer({
+    ...(options.limits ? { limits: options.limits } : {}),
+    ...(options.cloneUrl ? { cloneUrl: options.cloneUrl, allowLocalClone: true } : {}),
+    ...(options.job ? { job: options.job } : {}),
+  });
   const limiter = new RateLimiter(options.perIpPerHour ?? 20, 60 * 60_000);
 
   const server = createServer((req, res) => {
@@ -81,7 +90,12 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
         });
       }
       const body = JSON.parse(await readBody(req)) as unknown;
-      const mcp = createRemoteMcpServer({ registry, analyzer, publicUrl: publicUrl(req) });
+      const mcp = createRemoteMcpServer({
+        registry,
+        analyzer,
+        publicUrl: publicUrl(req),
+        ...(options.toolWaitMs !== undefined ? { waitMs: options.toolWaitMs } : {}),
+      });
       // sem sessionIdGenerator = modo sem sessão (um servidor por pedido)
       const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
       res.on('close', () => {
@@ -127,7 +141,7 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
       } catch (error) {
         return sendJson(res, 400, { error: (error as Error).message });
       }
-      if (!analyzer.cached(ref) && !limiter.take(clientIp(req))) {
+      if (!(await analyzer.cached(ref)) && !analyzer.running(ref) && !limiter.take(clientIp(req))) {
         return sendJson(res, 429, {
           error:
             'Limite de análises por hora atingido. Tente mais tarde ou rode localmente com "npx structcraft ui .".',
@@ -158,7 +172,7 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
       } catch {
         return redirect(res, '/');
       }
-      const hit = analyzer.cached(ref);
+      const hit = await analyzer.cached(ref);
       if (hit) {
         const payload = buildPayload({ ...hit.model, workspace: hit.key }, hit.config, 'report');
         return send(res, 200, 'text/html; charset=utf-8', renderAppHtml(payload));

@@ -2,7 +2,15 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 import type { CommandRegistry } from '../core/commands/index.js';
-import { parseRepo, RemoteError, repoSlug, type RemoteAnalyzer } from '../core/remote/github.js';
+import type { AnalysisSource } from '../core/commands/types.js';
+import {
+  parseRepo,
+  RemoteError,
+  repoSlug,
+  type RemoteAnalyzer,
+  type RepoRef,
+  type StoredAnalysis,
+} from '../core/remote/github.js';
 import { redactUrl } from '../core/security/redact.js';
 import { stableStringify } from '../core/serialize.js';
 import { TOOL_NAME, TOOL_VERSION } from '../core/version.js';
@@ -47,15 +55,42 @@ export interface RemoteMcpOptions {
   analyzer: RemoteAnalyzer;
   /** URL pública do serviço, para links da interface. */
   publicUrl: string;
+  /**
+   * Quanto uma tool espera a análise antes de responder "em andamento". Fica abaixo do
+   * limite de resposta do API Gateway (30 s) para caber na hospedagem sob demanda.
+   */
+  waitMs?: number;
 }
 
-export function createRemoteMcpServer({ registry, analyzer, publicUrl }: RemoteMcpOptions): McpServer {
+export const DEFAULT_TOOL_WAIT_MS = Number(process.env['STRUCTCRAFT_TOOL_WAIT_MS'] ?? 25_000);
+
+/** Resposta (não é erro) de quando a análise ainda roda: o modelo deve chamar a tool de novo. */
+function pendingResult(ref: RepoRef) {
+  const repo = repoSlug(ref);
+  const payload = {
+    repo,
+    status: 'em-andamento',
+    message: `A análise de ${repo} ainda está rodando. Chame esta tool de novo em alguns segundos: o resultado fica guardado e a próxima chamada responde na hora.`,
+  };
+  return {
+    content: [{ type: 'text' as const, text: stableStringify(payload) }],
+    structuredContent: payload,
+  };
+}
+
+export function createRemoteMcpServer({
+  registry,
+  analyzer,
+  publicUrl,
+  waitMs = DEFAULT_TOOL_WAIT_MS,
+}: RemoteMcpOptions): McpServer {
   const server = new McpServer(
     { name: `${TOOL_NAME}-online`, version: TOOL_VERSION },
     {
       instructions: [
         'StructCraft online analisa a estrutura de repositórios PÚBLICOS do GitHub (TypeScript/JavaScript).',
-        'Toda tool recebe "repo" (ex.: "expressjs/express"). A primeira chamada clona e analisa (pode levar até um minuto); as seguintes usam cache.',
+        'Toda tool recebe "repo" (ex.: "expressjs/express"). A primeira chamada clona e analisa; as seguintes usam o resultado guardado.',
+        'Se a resposta vier com status "em-andamento", a análise ainda está rodando: chame a mesma tool de novo em alguns segundos.',
         'IDs de nó seguem "<repo>:<caminho>", ex.: "express:lib/router". Use structcraft_tree para descobrir IDs.',
         'Fluxo sugerido: structcraft_scan → structcraft_cycles / structcraft_rules_check → structcraft_deps / structcraft_matrix → structcraft_simulate.',
         'structcraft_open_ui devolve o link da interface interativa (matriz, mapa nivelado) para mostrar ao usuário.',
@@ -82,10 +117,17 @@ export function createRemoteMcpServer({ registry, analyzer, publicUrl }: RemoteM
       async (args: Record<string, unknown>) => {
         try {
           const { repo, ...rest } = args;
-          const analysis = await analyzer.analyze(parseRepo(String(repo)));
-          const forced: Record<string, unknown> = { path: analysis.dir, model: analysis.modelPath };
-          if (name === 'scan') forced['save'] = false;
-          const output = await registry.invoke(name, { ...rest, ...forced }, { cwd: analysis.dir });
+          const ref = parseRepo(String(repo));
+          const result = await analyzer.analyzeWithin(ref, waitMs);
+          if (result.status === 'pending') return pendingResult(ref);
+          const { analysis } = result;
+          // sem disco: os comandos leem a análise guardada (o clone já foi apagado)
+          const forced: Record<string, unknown> = name === 'scan' ? { save: false } : {};
+          const output = await registry.invoke(
+            name,
+            { ...rest, ...forced },
+            { cwd: '/', source: sourceOf(analysis) },
+          );
           const payload = {
             repo: analysis.key,
             commit: analysis.sha,
@@ -114,7 +156,9 @@ export function createRemoteMcpServer({ registry, analyzer, publicUrl }: RemoteM
     async (args: { repo: string }) => {
       try {
         const ref = parseRepo(args.repo);
-        const analysis = await analyzer.analyze(ref);
+        const result = await analyzer.analyzeWithin(ref, waitMs);
+        if (result.status === 'pending') return pendingResult(ref);
+        const { analysis } = result;
         const url = `${publicUrl.replace(/\/$/, '')}/r/${ref.owner}/${ref.repo}${ref.ref ? `?ref=${encodeURIComponent(ref.ref)}` : ''}`;
         const payload = { repo: repoSlug(ref), commit: analysis.sha, url };
         return {
@@ -128,6 +172,14 @@ export function createRemoteMcpServer({ registry, analyzer, publicUrl }: RemoteM
   );
 
   return server;
+}
+
+function sourceOf(analysis: StoredAnalysis): AnalysisSource {
+  return {
+    model: analysis.model,
+    config: analysis.config,
+    ...(analysis.baseline ? { baseline: analysis.baseline } : {}),
+  };
 }
 
 function errorResult(error: unknown) {
