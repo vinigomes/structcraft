@@ -60,7 +60,7 @@ export function createLambdaJob(options: LambdaJobOptions): AnalysisJob {
         const event: WorkerEvent = { repo: slug };
         if (access && options.cipher) {
           event.scope = access.scope;
-          event.token = await options.cipher.seal(await access.token(), tokenContext(access.scope, slug));
+          event.token = await options.cipher.seal(await access.token(ref), tokenContext(access.scope, slug));
         }
         await options.invoke(event);
       } catch (error) {

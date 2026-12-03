@@ -22,15 +22,21 @@ import type { Model } from '../model/types.js';
 const run = promisify(execFile);
 
 /**
- * Análise de repositórios PÚBLICOS do GitHub para o modo online (`structcraft serve`).
- * Só aceita github.com/<dono>/<repo>; nunca caminhos locais. O código é só lido (nunca executado).
+ * Análise de repositórios do GitHub e do GitLab (gitlab.com) para o modo online (`structcraft serve`).
+ * Só aceita endereços desses dois sites; nunca caminhos locais. O código é só lido (nunca executado).
  */
 
+/** Único GitLab aceito por enquanto (sem instâncias próprias). */
+export const GITLAB_HOST = 'gitlab.com';
+
 export interface RepoRef {
+  /** Dono: usuário ou organização; no GitLab pode ter subgrupos ("grupo/sub"). */
   owner: string;
   repo: string;
   /** Branch ou tag; undefined = branch padrão. */
   ref?: string;
+  /** Site do repositório; ausente = GitHub (mantém as chaves guardadas de antes). */
+  host?: typeof GITLAB_HOST;
 }
 
 export class RemoteError extends Error {
@@ -45,10 +51,26 @@ export class RemoteError extends Error {
 
 const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
 const REF = /^[A-Za-z0-9_./-]{1,200}$/;
+/** Subgrupos do GitLab vão até 20 níveis. */
+const MAX_GITLAB_DEPTH = 20;
 
-/** Aceita "dono/repo", "https://github.com/dono/repo(.git)" e ".../tree/<ref>". */
+const validName = (name: string) => NAME.test(name) && !name.startsWith('.');
+/** No GitLab, um trecho do caminho também não começa com hífen. */
+const validGitLabName = (name: string) => validName(name) && !name.startsWith('-');
+
+function checkRef(ref: string | undefined): void {
+  if (ref !== undefined && (!REF.test(ref) || ref.includes('..')))
+    throw new RemoteError('Branch ou tag inválida.', 400);
+}
+
+/**
+ * Aceita "dono/repo", "https://github.com/dono/repo(.git)" e ".../tree/<ref>" (GitHub), e
+ * "gitlab.com/grupo[/sub]/projeto(.git)" e ".../-/tree/<ref>" (GitLab).
+ */
 export function parseRepo(input: string): RepoRef {
   const text = input.trim().replace(/\/+$/, '');
+  const gitlab = /^(?:https?:\/\/)?(?:www\.)?gitlab\.com\/([^\s#?]+)(?:[#?].*)?$/i.exec(text);
+  if (gitlab?.[1]) return parseGitLabPath(gitlab[1]);
   const short = /^([^/\s]+)\/([^/\s]+)$/.exec(text);
   const url =
     /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+)\/([^/\s#?]+?)(?:\.git)?(?:\/tree\/([^\s#?]+))?(?:[#?].*)?$/i.exec(
@@ -56,20 +78,84 @@ export function parseRepo(input: string): RepoRef {
     );
   const m = url ?? short;
   if (!m?.[1] || !m[2])
-    throw new RemoteError('Informe um repositório público do GitHub, por exemplo "expressjs/express".', 400);
+    throw new RemoteError(
+      'Informe um repositório do GitHub ou do GitLab, por exemplo "expressjs/express" ou "gitlab.com/grupo/projeto".',
+      400,
+    );
   const owner = m[1];
   const repo = m[2].replace(/\.git$/, '');
   const ref = url?.[3];
-  if (!NAME.test(owner) || !NAME.test(repo) || owner.startsWith('.') || repo.startsWith('.')) {
-    throw new RemoteError('Nome de repositório inválido.', 400);
-  }
-  if (ref !== undefined && (!REF.test(ref) || ref.includes('..')))
-    throw new RemoteError('Branch ou tag inválida.', 400);
+  if (!validName(owner) || !validName(repo)) throw new RemoteError('Nome de repositório inválido.', 400);
+  checkRef(ref);
   return ref ? { owner, repo, ref } : { owner, repo };
 }
 
+/** "grupo/sub/projeto(.git)" seguido, opcionalmente, de "/-/tree/<ref>" ou outra página do projeto. */
+function parseGitLabPath(path: string): RepoRef {
+  const [project = '', page] = path.split('/-/', 2);
+  const tree = page ? /^tree\/(.+)$/.exec(page) : null;
+  const ref = tree?.[1];
+  const parts = project.replace(/\.git$/, '').split('/');
+  const repo = parts.pop() ?? '';
+  if (parts.length === 0 || parts.length >= MAX_GITLAB_DEPTH || ![...parts, repo].every(validGitLabName))
+    throw new RemoteError('Nome de projeto do GitLab inválido.', 400);
+  checkRef(ref);
+  return { owner: parts.join('/'), repo, ...(ref ? { ref } : {}), host: GITLAB_HOST };
+}
+
+/** "dono/repo@ref" no GitHub; "gitlab.com/grupo/projeto@ref" no GitLab. */
 export function repoSlug(ref: RepoRef): string {
-  return `${ref.owner}/${ref.repo}${ref.ref ? `@${ref.ref}` : ''}`;
+  return `${repoName(ref)}${ref.ref ? `@${ref.ref}` : ''}`;
+}
+
+/** Nome do repositório sem branch: "dono/repo" ou "gitlab.com/grupo/projeto". */
+export function repoName(ref: RepoRef): string {
+  return `${ref.host ? `${ref.host}/` : ''}${ref.owner}/${ref.repo}`;
+}
+
+/** O caminho inverso de `repoSlug` (o slug é o que viaja no evento da Lambda de análise). */
+export function parseSlug(slug: string): RepoRef {
+  const at = slug.indexOf('@');
+  const path = at < 0 ? slug : slug.slice(0, at);
+  const ref = at < 0 ? undefined : slug.slice(at + 1);
+  const gitlabPrefix = `${GITLAB_HOST}/`;
+  const url = path.startsWith(gitlabPrefix)
+    ? `https://${path}${ref !== undefined ? `/-/tree/${ref}` : ''}`
+    : `https://github.com/${path}${ref !== undefined ? `/tree/${ref}` : ''}`;
+  const parsed = parseRepo(url);
+  if (repoSlug(parsed) !== slug) throw new RemoteError('Repositório inválido.', 400);
+  return parsed;
+}
+
+/** O mesmo repositório em outra branch ou tag. */
+export function withBranch(ref: RepoRef, name: string): RepoRef {
+  checkRef(name);
+  return { ...ref, ref: name };
+}
+
+/** Nome do site, para mensagens. */
+export function providerName(ref: Pick<RepoRef, 'host'>): string {
+  return ref.host === GITLAB_HOST ? 'GitLab' : 'GitHub';
+}
+
+/** Endereço web do repositório (sem branch). */
+export function repoUrl(ref: RepoRef): string {
+  return `https://${ref.host ?? 'github.com'}/${ref.owner}/${ref.repo}`;
+}
+
+/** Caminho da interface pública de um repositório: /r/dono/repo ou /r/gitlab.com/grupo/projeto. */
+export function viewPath(ref: RepoRef): string {
+  const path = [...(ref.host ? [ref.host] : []), ...ref.owner.split('/'), ref.repo]
+    .map(encodeURIComponent)
+    .join('/');
+  return `/r/${path}${ref.ref ? `?ref=${encodeURIComponent(ref.ref)}` : ''}`;
+}
+
+/** O que dizer quando a pessoa logada não alcança o repositório. */
+function accessHint(ref: RepoRef): string {
+  return ref.host === GITLAB_HOST
+    ? 'Confira o nome e se sua conta do GitLab conectada ao StructCraft enxerga esse projeto.'
+    : 'Confira o nome e se o app do StructCraft no GitHub está instalado nesse repositório.';
 }
 
 export interface RemoteLimits {
@@ -107,17 +193,31 @@ function gitSafety(allowLocal: boolean): string[] {
 }
 
 /**
- * Credencial do clone por variável de ambiente do processo do git, restrita a https://github.com/.
- * Nunca na URL (que aparece em erros e logs) nem em arquivo. Restringir ao host impede que outro
- * servidor receba o token.
+ * Credencial do clone por variável de ambiente do processo do git, restrita ao site do
+ * repositório. Nunca na URL (que aparece em erros e logs) nem em arquivo. Restringir ao host
+ * impede que outro servidor receba o token.
  */
-export function githubAuthEnv(token: string): Record<string, string> {
-  const basic = Buffer.from(`x-access-token:${token}`, 'utf8').toString('base64');
+function authHeaderEnv(host: string, user: string, token: string): Record<string, string> {
+  const basic = Buffer.from(`${user}:${token}`, 'utf8').toString('base64');
   return {
     GIT_CONFIG_COUNT: '1',
-    GIT_CONFIG_KEY_0: 'http.https://github.com/.extraHeader',
+    GIT_CONFIG_KEY_0: `http.https://${host}/.extraHeader`,
     GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}`,
   };
+}
+
+export function githubAuthEnv(token: string): Record<string, string> {
+  return authHeaderEnv('github.com', 'x-access-token', token);
+}
+
+/** Token OAuth do GitLab no clone por https: usuário "oauth2". */
+export function gitlabAuthEnv(token: string): Record<string, string> {
+  return authHeaderEnv(GITLAB_HOST, 'oauth2', token);
+}
+
+/** Credencial do clone para o site do repositório. */
+export function cloneAuthEnv(ref: RepoRef, token: string): Record<string, string> {
+  return ref.host === GITLAB_HOST ? gitlabAuthEnv(token) : githubAuthEnv(token);
 }
 
 /**
@@ -152,13 +252,16 @@ export type Analysis = StoredAnalysis;
 export interface RepoAccess {
   /** Dono do resultado, no formato `acct:<id>`. */
   scope: string;
-  /** Token do GitHub da pessoa (renovado se preciso). Nunca vai para log, URL ou arquivo. */
-  token(): Promise<string>;
+  /**
+   * Token da pessoa no site do repositório (GitHub ou GitLab), renovado se preciso. Nunca vai
+   * para log, URL ou arquivo.
+   */
+  token(ref: RepoRef): Promise<string>;
   /** A pessoa ainda enxerga o repositório? Conferido antes de servir um resultado guardado. */
   canRead(ref: RepoRef): Promise<boolean>;
 }
 
-/** Prefixo dos escopos de conta; ":" não aparece em nomes do GitHub, então não colide com repos públicos. */
+/** Prefixo dos escopos de conta; ":" não aparece em nomes de repositório, então não colide com repos públicos. */
 export const ACCOUNT_SCOPE_PREFIX = 'acct:';
 
 /** Chave do resultado guardado: o slug do repo, precedido da conta quando há login. */
@@ -202,7 +305,7 @@ export async function runAnalysisJob(
   access?: RepoAccess,
 ): Promise<StoredAnalysis> {
   const limits = options.limits ?? DEFAULT_LIMITS;
-  const cloneUrl = options.cloneUrl ?? ((r: RepoRef) => `https://github.com/${r.owner}/${r.repo}.git`);
+  const cloneUrl = options.cloneUrl ?? ((r: RepoRef) => `${repoUrl(r)}.git`);
   const workRoot = options.workRoot ?? DEFAULT_WORK_ROOT;
   const key = repoSlug(ref);
   mkdirSync(workRoot, { recursive: true });
@@ -220,8 +323,9 @@ export async function runAnalysisJob(
       cloneUrl(ref),
       dir,
     ];
+    // fora do try do clone: "conecte o GitLab/GitHub" chega à pessoa como foi escrito
+    const env = access ? { ...GIT_ENV, ...cloneAuthEnv(ref, await access.token(ref)) } : GIT_ENV;
     try {
-      const env = access ? { ...GIT_ENV, ...githubAuthEnv(await access.token()) } : GIT_ENV;
       await run('git', [...gitSafety(options.allowLocalClone ?? false), ...args], {
         env,
         timeout: limits.cloneTimeoutMs,
@@ -241,8 +345,8 @@ export async function runAnalysisJob(
       ) {
         throw new RemoteError(
           access
-            ? `Sem acesso a ${key}. Confira o nome e se o app do StructCraft no GitHub está instalado nesse repositório.`
-            : `Repositório não encontrado ou privado: ${key}. Para repositórios privados, entre com o GitHub ou rode o StructCraft localmente.`,
+            ? `Sem acesso a ${key}. ${accessHint(ref)}`
+            : `Repositório não encontrado ou privado: ${key}. Para repositórios privados, entre com o ${providerName(ref)} ou rode o StructCraft localmente.`,
           404,
         );
       }
@@ -349,7 +453,7 @@ export interface AnalyzerOptions extends JobOptions {
  * (um por vez, sem repetir o mesmo repo em paralelo) e guarda o resultado.
  *
  * Com `RepoAccess`, o resultado fica na conta da pessoa e, antes de servir um resultado
- * guardado, o acesso ao repositório é reconferido no GitHub (no máximo a cada 5 minutos).
+ * guardado, o acesso ao repositório é reconferido no site dele (no máximo a cada 5 minutos).
  */
 export class RemoteAnalyzer {
   private readonly inflight = new Map<string, Promise<StoredAnalysis>>();
@@ -440,10 +544,7 @@ export class RemoteAnalyzer {
     if (last !== undefined && this.now() - last < this.recheckMs) return;
     if (!(await access.canRead(ref))) {
       this.checkedAt.delete(key);
-      throw new RemoteError(
-        `Sem acesso a ${repoSlug(ref)}. Confira se o app do StructCraft no GitHub está instalado nesse repositório.`,
-        403,
-      );
+      throw new RemoteError(`Sem acesso a ${repoSlug(ref)}. ${accessHint(ref)}`, 403);
     }
     this.checkedAt.set(key, this.now());
     if (this.checkedAt.size > 10_000) this.checkedAt.clear();

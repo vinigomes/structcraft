@@ -3,6 +3,7 @@
  *   domainName, hostedZoneId  domínio próprio (structcraft.dev) e a zona dele no Route 53
  *   budgetEmail, monthlyBudgetUsd  alarme de orçamento
  *   githubClientId, githubAppSlug  liga o login com GitHub (segredos no Parameter Store)
+ *   gitlabClientId  liga também o login com GitLab (segredo no Parameter Store)
  */
 import { App, Tags } from 'aws-cdk-lib';
 
@@ -23,6 +24,7 @@ const budgetEmail = context('budgetEmail');
 const budget = context('monthlyBudgetUsd');
 const githubClientId = context('githubClientId');
 const githubAppSlug = context('githubAppSlug');
+const gitlabClientId = context('gitlabClientId');
 const existingProviderArn = context('githubOidcProviderArn');
 
 new StructcraftOnlineStack(app, 'StructcraftOnline', {
@@ -34,6 +36,7 @@ new StructcraftOnlineStack(app, 'StructcraftOnline', {
   ...(budget ? { monthlyBudgetUsd: Number(budget) } : {}),
   ...(githubClientId ? { githubClientId } : {}),
   ...(githubAppSlug ? { githubAppSlug } : {}),
+  ...(gitlabClientId ? { gitlabClientId } : {}),
 });
 
 new DeployAccessStack(app, 'StructcraftDeployAccess', {

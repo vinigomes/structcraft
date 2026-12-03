@@ -391,7 +391,7 @@ describe('handleWorkerEvent', () => {
       cipher,
       jobOptions,
       job: async (r: RepoRef, o: JobOptions, access?: RepoAccess) => {
-        seen.push(await (access?.token() ?? Promise.resolve('sem token')));
+        seen.push(await (access?.token(r) ?? Promise.resolve('sem token')));
         return runAnalysisJob(r, o, access);
       },
       log: () => undefined,
@@ -436,7 +436,10 @@ describe('handleWorkerEvent', () => {
     };
     expect((await handleWorkerEvent({ repo: 'acme/app@feat/x' }, deps)).ok).toBe(true);
     expect(seen).toEqual([{ owner: 'acme', repo: 'app', ref: 'feat/x' }]);
+    expect((await handleWorkerEvent({ repo: 'gitlab.com/grupo/sub/app@main' }, deps)).ok).toBe(true);
+    expect(seen[1]).toEqual({ owner: 'grupo/sub', repo: 'app', ref: 'main', host: 'gitlab.com' });
     expect(await handleWorkerEvent({ repo: '../etc' }, deps)).toEqual({ ok: false, status: 400 });
+    expect(await handleWorkerEvent({ repo: 'evil.com/a/b' }, deps)).toEqual({ ok: false, status: 400 });
     expect(await handleWorkerEvent(null, deps)).toEqual({ ok: false, status: 400 });
   });
 });

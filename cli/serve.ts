@@ -6,9 +6,13 @@ import { Command, Option } from 'commander';
 
 import { createRegistry, type CommandRegistry } from '../core/commands/index.js';
 import {
+  GITLAB_HOST,
   parseRepo,
   RemoteAnalyzer,
   RemoteError,
+  repoName,
+  viewPath,
+  withBranch,
   type AnalysisJob,
   type RemoteLimits,
   type RepoRef,
@@ -175,7 +179,14 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
       const account = await options.auth.session(req);
       if (!account) {
         if (path === '/conta/abrir') return redirect(res, '/conta');
-        return sendPage(res, 200, accountLoginPage('/conta/entrar'));
+        return sendPage(
+          res,
+          200,
+          accountLoginPage(
+            '/conta/entrar',
+            options.auth.providers.includes('gitlab') ? '/conta/entrar?com=gitlab' : undefined,
+          ),
+        );
       }
       if (path === '/conta') {
         const filter = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
@@ -192,7 +203,16 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
           res,
           200,
           accountPage({
-            login: account.login,
+            sites: options.auth.providers.map((provider) => {
+              const login = account.logins[provider];
+              const problem = list.problems?.find((p) => p.provider === provider)?.message;
+              return {
+                name: provider === 'gitlab' ? 'GitLab' : 'GitHub',
+                ...(login !== undefined ? { login } : {}),
+                connectUrl: `/conta/entrar?com=${provider}`,
+                ...(problem ? { problem: redactUrl(problem) } : {}),
+              };
+            }),
             repos: repos.slice(0, DEFAULT_ACCOUNT_LIST),
             filter,
             truncated: list.truncated || repos.length > DEFAULT_ACCOUNT_LIST,
@@ -210,8 +230,7 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
       }
       try {
         const result = await analyzer.analyzeWithin(ref, options.pageWaitMs ?? PAGE_WAIT_MS, account.access);
-        if (result.status === 'pending')
-          return sendPage(res, 202, progressPage(`${ref.owner}/${ref.repo}`, '/conta'));
+        if (result.status === 'pending') return sendPage(res, 202, progressPage(repoName(ref), '/conta'));
         return redirect(res, options.auth.viewLink(storeKeyOf(result.analysis)));
       } catch (error) {
         const status = error instanceof RemoteError ? error.status : 500;
@@ -264,14 +283,12 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
       return send(res, 200, 'text/html; charset=utf-8', renderAppHtml(payload));
     }
 
-    const view = /^\/r\/([^/]+)\/([^/]+)\/?$/.exec(path);
-    if (view?.[1] && view[2]) {
+    // /r/dono/repo (GitHub) ou /r/gitlab.com/grupo[/sub]/projeto (GitLab)
+    const view = /^\/r\/((?:[^/]+\/)+[^/]+)\/?$/.exec(path);
+    if (view?.[1]) {
       let ref: RepoRef;
       try {
-        ref = withRef(
-          parseRepo(`${decodeURIComponent(view[1])}/${decodeURIComponent(view[2])}`),
-          url.searchParams.get('ref'),
-        );
+        ref = withRef(parseViewPath(view[1]), url.searchParams.get('ref'));
       } catch {
         return redirect(res, '/');
       }
@@ -281,14 +298,14 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
         return send(res, 200, 'text/html; charset=utf-8', renderAppHtml(payload));
       }
       const qs = new URLSearchParams({
-        repo: `${ref.owner}/${ref.repo}`,
+        repo: repoName(ref),
         ...(ref.ref ? { ref: ref.ref } : {}),
       });
       return send(
         res,
         200,
         'text/html; charset=utf-8',
-        renderLoading(`${ref.owner}/${ref.repo}`, viewPath(ref), `/api/analyze?${qs.toString()}`),
+        renderLoading(repoName(ref), viewPath(ref), `/api/analyze?${qs.toString()}`),
       );
     }
 
@@ -312,11 +329,15 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
 }
 
 function withRef(ref: RepoRef, extra: string | null): RepoRef {
-  return extra ? parseRepo(`https://github.com/${ref.owner}/${ref.repo}/tree/${extra}`) : ref;
+  return extra ? withBranch(ref, extra) : ref;
 }
 
-function viewPath(ref: RepoRef): string {
-  return `/r/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}${ref.ref ? `?ref=${encodeURIComponent(ref.ref)}` : ''}`;
+/** "dono/repo" ou "gitlab.com/grupo/projeto", vindo do caminho /r/... */
+function parseViewPath(raw: string): RepoRef {
+  const parts = raw.split('/').map((part) => decodeURIComponent(part));
+  if (parts[0]?.toLowerCase() === GITLAB_HOST) return parseRepo(`https://${parts.join('/')}`);
+  if (parts.length !== 2) throw new RemoteError('Repositório inválido.', 400);
+  return parseRepo(parts.join('/'));
 }
 
 function clientIp(req: IncomingMessage): string {

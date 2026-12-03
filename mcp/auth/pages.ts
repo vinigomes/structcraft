@@ -37,17 +37,21 @@ export function consentPage(input: {
   clientName: string;
   redirectHost: string;
   continueUrl: string;
+  /** Entrar com o GitLab, quando o servidor aceita. */
+  gitlabUrl?: string;
   denyUrl: string;
 }): string {
+  const sites = input.gitlabUrl ? 'no GitHub ou no GitLab' : 'no GitHub';
   return page(
     'Conectar ao StructCraft',
     `<h1>Conectar ${escapeHtml(input.clientName)} ao StructCraft</h1>
 <p><strong>${escapeHtml(input.clientName)}</strong> pede acesso à sua conta do StructCraft. Depois de conectar, você volta para <strong>${escapeHtml(input.redirectHost)}</strong>.</p>
 <ul>
-<li>Ler a estrutura dos repositórios em que você instalar o app do StructCraft no GitHub.</li>
-<li>Nada é alterado no GitHub, e o código não fica guardado: só o resultado da análise.</li>
+<li>Ler a estrutura dos repositórios em que você instalar o app do StructCraft no GitHub${input.gitlabUrl ? ' e dos projetos que você acessa no GitLab' : ''}.</li>
+<li>Nada é alterado ${sites}, e o código não fica guardado: só o resultado da análise.</li>
 </ul>
 <a class="button" href="${escapeHtml(input.continueUrl)}">Continuar com GitHub</a>
+${input.gitlabUrl ? `<a class="button" href="${escapeHtml(input.gitlabUrl)}">Continuar com GitLab</a>` : ''}
 <a class="secondary" href="${escapeHtml(input.denyUrl)}">Cancelar</a>`,
   );
 }
@@ -56,17 +60,29 @@ export function errorPage(message: string): string {
   return page('StructCraft', `<h1>Não deu para conectar</h1><p>${escapeHtml(message)}</p>`);
 }
 
-/** Página da conta sem sessão: um botão para entrar com o GitHub. */
-export function accountLoginPage(enterUrl: string): string {
+/** Página da conta sem sessão: um botão para entrar com o GitHub (e outro com o GitLab, se houver). */
+export function accountLoginPage(enterUrl: string, gitlabUrl?: string): string {
   return page(
     'Sua conta no StructCraft',
     `<h1>Sua conta no StructCraft</h1>
-<p>Entre com o GitHub para ver os repositórios em que o app do StructCraft está instalado e abrir a análise de cada um.</p>
+<p>Entre para ver os repositórios ${gitlabUrl ? 'do GitHub e do GitLab ' : ''}que o StructCraft alcança e abrir a análise de cada um.</p>
 <ul>
-<li>Nada é alterado no GitHub, e o código não fica guardado: só o resultado da análise.</li>
+<li>Nada é alterado ${gitlabUrl ? 'no GitHub nem no GitLab' : 'no GitHub'}, e o código não fica guardado: só o resultado da análise.</li>
 </ul>
-<a class="button" href="${escapeHtml(enterUrl)}">Entrar com GitHub</a>`,
+<a class="button" href="${escapeHtml(enterUrl)}">Entrar com GitHub</a>
+${gitlabUrl ? `<a class="button" href="${escapeHtml(gitlabUrl)}">Entrar com GitLab</a>` : ''}`,
   );
+}
+
+/** Um site ligado à conta (ou que dá para ligar) na página da conta. */
+export interface AccountPageSite {
+  name: string;
+  /** Nome de usuário, se ligado. */
+  login?: string;
+  /** Link para ligar (ou ligar de novo). */
+  connectUrl: string;
+  /** O que deu errado ao listar os repositórios desse site. */
+  problem?: string;
 }
 
 export interface AccountPageRepo {
@@ -76,7 +92,7 @@ export interface AccountPageRepo {
 }
 
 export function accountPage(input: {
-  login: string;
+  sites: readonly AccountPageSite[];
   repos: readonly AccountPageRepo[];
   filter: string;
   truncated: boolean;
@@ -92,18 +108,37 @@ export function accountPage(input: {
     .join('');
   const empty = input.filter
     ? `<p>Nenhum repositório com “${escapeHtml(input.filter)}” no nome.</p>`
-    : '<p>O app do StructCraft ainda não está instalado em nenhum repositório.</p>';
+    : '<p>Nenhum repositório disponível ainda.</p>';
   const install = input.installUrl
     ? `<a class="secondary" href="${escapeHtml(input.installUrl)}">Escolher os repositórios no GitHub</a>`
     : '';
+  const linked = input.sites.filter((s) => s.login !== undefined);
+  const connected = linked
+    .map((s) => `ao ${escapeHtml(s.name)} como <strong>${escapeHtml(s.login ?? '')}</strong>`)
+    .join(' e ');
+  const problems = input.sites
+    .filter((s) => s.problem)
+    .map(
+      (s) =>
+        `<p>${escapeHtml(s.problem ?? '')} <a href="${escapeHtml(s.connectUrl)}">Conectar o ${escapeHtml(s.name)} de novo</a></p>`,
+    )
+    .join('');
+  const connect = input.sites
+    .filter((s) => s.login === undefined)
+    .map(
+      (s) => `<a class="secondary" href="${escapeHtml(s.connectUrl)}">Conectar o ${escapeHtml(s.name)}</a>`,
+    )
+    .join('');
   return page(
     'Sua conta no StructCraft',
     `<div class="top"><h1>Seus repositórios</h1><form method="post" action="${escapeHtml(input.logoutUrl)}"><button type="submit">Sair</button></form></div>
-<p>Conectado ao GitHub como <strong>${escapeHtml(input.login)}</strong>. Escolha um repositório para abrir a análise.</p>
+<p>Conectado ${connected}. Escolha um repositório para abrir a análise.</p>
+${problems}
 <form class="search" method="get" action=""><input type="search" name="q" maxlength="100" value="${escapeHtml(input.filter)}" placeholder="Filtrar por nome" aria-label="Filtrar por nome"><button type="submit">Filtrar</button></form>
 ${input.repos.length > 0 ? `<ol class="repos">${items}</ol>` : empty}
 ${input.truncated ? '<p>A lista foi cortada. Use o filtro para achar um repositório.</p>' : ''}
-${install}`,
+${install}
+${connect}`,
     '',
     true,
   );

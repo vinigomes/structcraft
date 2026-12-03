@@ -1,5 +1,6 @@
 import {
-  parseRepo,
+  parseSlug,
+  providerName,
   RemoteError,
   ACCOUNT_SCOPE_PREFIX,
   repoSlug,
@@ -49,7 +50,7 @@ export async function handleWorkerEvent(event: unknown, deps: WorkerDeps): Promi
   let ref: RepoRef;
   let scope: string | undefined;
   try {
-    ref = parseRepo(repoOf(event));
+    ref = parseSlug(repoOf(event));
     scope = scopeOf(event);
   } catch (error) {
     const status = error instanceof RemoteError ? error.status : 400;
@@ -61,7 +62,7 @@ export async function handleWorkerEvent(event: unknown, deps: WorkerDeps): Promi
   const key = storeKey(slug, scope);
   const job = deps.job ?? runAnalysisJob;
   try {
-    const access = scope ? await accessFor(event, scope, slug, deps.cipher) : undefined;
+    const access = scope ? await accessFor(event, scope, ref, deps.cipher) : undefined;
     const analysis = await job(ref, deps.jobOptions ?? {}, access);
     await deps.store.put(analysis);
     log(
@@ -98,9 +99,10 @@ function scopeOf(event: unknown): string | undefined {
 async function accessFor(
   event: unknown,
   scope: string,
-  slug: string,
+  ref: RepoRef,
   cipher: TokenCipher | undefined,
 ): Promise<RepoAccess> {
+  const slug = repoSlug(ref);
   const sealed = (event as Partial<WorkerEvent> | null)?.token;
   if (typeof sealed !== 'string' || !cipher)
     throw new RemoteError('Repositórios privados ainda não estão disponíveis neste servidor.', 501);
@@ -108,7 +110,10 @@ async function accessFor(
   try {
     token = await cipher.open(sealed, tokenContext(scope, slug));
   } catch {
-    throw new RemoteError('Não foi possível usar a conexão com o GitHub. Conecte de novo.', 401);
+    throw new RemoteError(
+      `Não foi possível usar a conexão com o ${providerName(ref)}. Conecte de novo.`,
+      401,
+    );
   }
   return {
     scope,
@@ -118,12 +123,11 @@ async function accessFor(
   };
 }
 
+/** O slug do evento: "dono/repo[@ref]" ou "gitlab.com/grupo/projeto[@ref]". */
 function repoOf(event: unknown): string {
   const repo = (event as Partial<WorkerEvent> | null)?.repo;
   if (typeof repo !== 'string') throw new RemoteError('Evento sem repositório.', 400);
-  // "dono/repo@ref" → URL com /tree/, que é o que parseRepo aceita com ref.
-  const at = repo.indexOf('@');
-  return at < 0 ? repo : `https://github.com/${repo.slice(0, at)}/tree/${repo.slice(at + 1)}`;
+  return repo;
 }
 
 /** Linha no Embedded Metric Format: o CloudWatch vira métrica sem chamada de API. */
