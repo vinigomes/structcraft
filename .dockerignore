@@ -8,3 +8,5 @@ coverage
 .structcraft
 *.log
 vscode
+**/node_modules
+infra/cdk.out
