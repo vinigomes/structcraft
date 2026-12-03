@@ -77,13 +77,21 @@ User Settings → Applications, confidencial, com o callback
 defina a variável `STRUCTCRAFT_GITLAB_CLIENT_ID` com o Application ID. O GitLab só liga junto
 com o login do GitHub.
 
+Para entrar também com o Bitbucket (bitbucket.org), crie um OAuth consumer em
+Workspace settings → OAuth consumers, com o callback
+`https://structcraft.dev/auth/callback/bitbucket`, "This is a private consumer" ligado e as
+permissões Account: Read e Repositories: Read. Guarde o secret em
+`/structcraft/bitbucket-client-secret` (SecureString) e defina a variável
+`STRUCTCRAFT_BITBUCKET_CLIENT_ID` com a key do consumer. O Bitbucket também só liga junto com o
+login do GitHub.
+
 As contas ficam na tabela `AccountsTable` (saída da stack), cifrada com a chave do serviço,
 retida se a stack for apagada e com recuperação para um ponto no tempo. Nela só há hashes dos
 tokens emitidos e o token do GitHub cifrado; nenhum segredo vai para a configuração da Lambda.
 Se um parâmetro faltar, a Lambda sobe sem login e registra o motivo no log. Trocar a
 `auth-key` desconecta todo mundo.
 
-Para um repositório privado, a Lambda web cifra o token do GitHub ou do GitLab com a chave do serviço,
+Para um repositório privado, a Lambda web cifra o token do GitHub, do GitLab ou do Bitbucket com a chave do serviço,
 amarrado à conta e ao repositório do pedido, e só então chama a Lambda de análise. Ela abre o
 token, clona e grava o resultado em `accounts/<conta>/` no bucket (falhas em
 `errors/accounts/<conta>/`), separado dos resultados públicos. O token aberto nunca vai para o

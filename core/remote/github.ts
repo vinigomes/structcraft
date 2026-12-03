@@ -22,21 +22,26 @@ import type { Model } from '../model/types.js';
 const run = promisify(execFile);
 
 /**
- * Análise de repositórios do GitHub e do GitLab (gitlab.com) para o modo online (`structcraft serve`).
- * Só aceita endereços desses dois sites; nunca caminhos locais. O código é só lido (nunca executado).
+ * Análise de repositórios do GitHub, do GitLab (gitlab.com) e do Bitbucket (bitbucket.org) para o
+ * modo online (`structcraft serve`). Só aceita endereços desses sites; nunca caminhos locais. O
+ * código é só lido (nunca executado).
  */
 
 /** Único GitLab aceito por enquanto (sem instâncias próprias). */
 export const GITLAB_HOST = 'gitlab.com';
+/** Bitbucket Cloud (sem Bitbucket Data Center). */
+export const BITBUCKET_HOST = 'bitbucket.org';
+
+export type RepoHost = typeof GITLAB_HOST | typeof BITBUCKET_HOST;
 
 export interface RepoRef {
-  /** Dono: usuário ou organização; no GitLab pode ter subgrupos ("grupo/sub"). */
+  /** Dono: usuário ou organização (workspace no Bitbucket); no GitLab pode ter subgrupos ("grupo/sub"). */
   owner: string;
   repo: string;
   /** Branch ou tag; undefined = branch padrão. */
   ref?: string;
   /** Site do repositório; ausente = GitHub (mantém as chaves guardadas de antes). */
-  host?: typeof GITLAB_HOST;
+  host?: RepoHost;
 }
 
 export class RemoteError extends Error {
@@ -55,8 +60,9 @@ const REF = /^[A-Za-z0-9_./-]{1,200}$/;
 const MAX_GITLAB_DEPTH = 20;
 
 const validName = (name: string) => NAME.test(name) && !name.startsWith('.');
-/** No GitLab, um trecho do caminho também não começa com hífen. */
+/** No GitLab e no Bitbucket, um trecho do caminho também não começa com hífen. */
 const validGitLabName = (name: string) => validName(name) && !name.startsWith('-');
+const validBitbucketName = validGitLabName;
 
 function checkRef(ref: string | undefined): void {
   if (ref !== undefined && (!REF.test(ref) || ref.includes('..')))
@@ -65,12 +71,18 @@ function checkRef(ref: string | undefined): void {
 
 /**
  * Aceita "dono/repo", "https://github.com/dono/repo(.git)" e ".../tree/<ref>" (GitHub), e
- * "gitlab.com/grupo[/sub]/projeto(.git)" e ".../-/tree/<ref>" (GitLab).
+ * "gitlab.com/grupo[/sub]/projeto(.git)" e ".../-/tree/<ref>" (GitLab), e
+ * "bitbucket.org/workspace/repo(.git)" e ".../src/<ref>" ou ".../branch/<ref>" (Bitbucket).
  */
 export function parseRepo(input: string): RepoRef {
   const text = input.trim().replace(/\/+$/, '');
   const gitlab = /^(?:https?:\/\/)?(?:www\.)?gitlab\.com\/([^\s#?]+)(?:[#?].*)?$/i.exec(text);
   if (gitlab?.[1]) return parseGitLabPath(gitlab[1]);
+  // o endereço de clone do Bitbucket traz o usuário antes do site ("https://ana@bitbucket.org/...")
+  const bitbucket = /^(?:https?:\/\/)?(?:[^@/\s]+@)?(?:www\.)?bitbucket\.org\/([^\s#?]+)(?:[#?].*)?$/i.exec(
+    text,
+  );
+  if (bitbucket?.[1]) return parseBitbucketPath(bitbucket[1]);
   const short = /^([^/\s]+)\/([^/\s]+)$/.exec(text);
   const url =
     /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+)\/([^/\s#?]+?)(?:\.git)?(?:\/tree\/([^\s#?]+))?(?:[#?].*)?$/i.exec(
@@ -79,7 +91,7 @@ export function parseRepo(input: string): RepoRef {
   const m = url ?? short;
   if (!m?.[1] || !m[2])
     throw new RemoteError(
-      'Informe um repositório do GitHub ou do GitLab, por exemplo "expressjs/express" ou "gitlab.com/grupo/projeto".',
+      'Informe um repositório do GitHub, do GitLab ou do Bitbucket, por exemplo "expressjs/express", "gitlab.com/grupo/projeto" ou "bitbucket.org/workspace/repo".',
       400,
     );
   const owner = m[1];
@@ -103,12 +115,23 @@ function parseGitLabPath(path: string): RepoRef {
   return { owner: parts.join('/'), repo, ...(ref ? { ref } : {}), host: GITLAB_HOST };
 }
 
-/** "dono/repo@ref" no GitHub; "gitlab.com/grupo/projeto@ref" no GitLab. */
+/** "workspace/repo(.git)" seguido, opcionalmente, de "/src/<ref>", "/branch/<ref>" ou outra página. */
+function parseBitbucketPath(path: string): RepoRef {
+  const [workspace = '', rawRepo = '', page, ...rest] = path.split('/');
+  const repo = rawRepo.replace(/\.git$/, '');
+  if (!validBitbucketName(workspace) || !validBitbucketName(repo))
+    throw new RemoteError('Nome de repositório do Bitbucket inválido.', 400);
+  const ref = (page === 'src' || page === 'branch') && rest.length > 0 ? rest.join('/') : undefined;
+  checkRef(ref);
+  return { owner: workspace, repo, ...(ref ? { ref } : {}), host: BITBUCKET_HOST };
+}
+
+/** "dono/repo@ref" no GitHub; "gitlab.com/grupo/projeto@ref" no GitLab; "bitbucket.org/ws/repo@ref". */
 export function repoSlug(ref: RepoRef): string {
   return `${repoName(ref)}${ref.ref ? `@${ref.ref}` : ''}`;
 }
 
-/** Nome do repositório sem branch: "dono/repo" ou "gitlab.com/grupo/projeto". */
+/** Nome do repositório sem branch: "dono/repo", "gitlab.com/grupo/projeto" ou "bitbucket.org/ws/repo". */
 export function repoName(ref: RepoRef): string {
   return `${ref.host ? `${ref.host}/` : ''}${ref.owner}/${ref.repo}`;
 }
@@ -118,10 +141,11 @@ export function parseSlug(slug: string): RepoRef {
   const at = slug.indexOf('@');
   const path = at < 0 ? slug : slug.slice(0, at);
   const ref = at < 0 ? undefined : slug.slice(at + 1);
-  const gitlabPrefix = `${GITLAB_HOST}/`;
-  const url = path.startsWith(gitlabPrefix)
+  const url = path.startsWith(`${GITLAB_HOST}/`)
     ? `https://${path}${ref !== undefined ? `/-/tree/${ref}` : ''}`
-    : `https://github.com/${path}${ref !== undefined ? `/tree/${ref}` : ''}`;
+    : path.startsWith(`${BITBUCKET_HOST}/`)
+      ? `https://${path}${ref !== undefined ? `/src/${ref}` : ''}`
+      : `https://github.com/${path}${ref !== undefined ? `/tree/${ref}` : ''}`;
   const parsed = parseRepo(url);
   if (repoSlug(parsed) !== slug) throw new RemoteError('Repositório inválido.', 400);
   return parsed;
@@ -135,7 +159,7 @@ export function withBranch(ref: RepoRef, name: string): RepoRef {
 
 /** Nome do site, para mensagens. */
 export function providerName(ref: Pick<RepoRef, 'host'>): string {
-  return ref.host === GITLAB_HOST ? 'GitLab' : 'GitHub';
+  return ref.host === GITLAB_HOST ? 'GitLab' : ref.host === BITBUCKET_HOST ? 'Bitbucket' : 'GitHub';
 }
 
 /** Endereço web do repositório (sem branch). */
@@ -143,7 +167,7 @@ export function repoUrl(ref: RepoRef): string {
   return `https://${ref.host ?? 'github.com'}/${ref.owner}/${ref.repo}`;
 }
 
-/** Caminho da interface pública de um repositório: /r/dono/repo ou /r/gitlab.com/grupo/projeto. */
+/** Caminho da interface pública: /r/dono/repo, /r/gitlab.com/grupo/projeto ou /r/bitbucket.org/ws/repo. */
 export function viewPath(ref: RepoRef): string {
   const path = [...(ref.host ? [ref.host] : []), ...ref.owner.split('/'), ref.repo]
     .map(encodeURIComponent)
@@ -153,9 +177,11 @@ export function viewPath(ref: RepoRef): string {
 
 /** O que dizer quando a pessoa logada não alcança o repositório. */
 function accessHint(ref: RepoRef): string {
-  return ref.host === GITLAB_HOST
-    ? 'Confira o nome e se sua conta do GitLab conectada ao StructCraft enxerga esse projeto.'
-    : 'Confira o nome e se o app do StructCraft no GitHub está instalado nesse repositório.';
+  if (ref.host === GITLAB_HOST)
+    return 'Confira o nome e se sua conta do GitLab conectada ao StructCraft enxerga esse projeto.';
+  if (ref.host === BITBUCKET_HOST)
+    return 'Confira o nome e se sua conta do Bitbucket conectada ao StructCraft enxerga esse repositório.';
+  return 'Confira o nome e se o app do StructCraft no GitHub está instalado nesse repositório.';
 }
 
 export interface RemoteLimits {
@@ -215,9 +241,16 @@ export function gitlabAuthEnv(token: string): Record<string, string> {
   return authHeaderEnv(GITLAB_HOST, 'oauth2', token);
 }
 
+/** Token OAuth do Bitbucket no clone por https: usuário "x-token-auth". */
+export function bitbucketAuthEnv(token: string): Record<string, string> {
+  return authHeaderEnv(BITBUCKET_HOST, 'x-token-auth', token);
+}
+
 /** Credencial do clone para o site do repositório. */
 export function cloneAuthEnv(ref: RepoRef, token: string): Record<string, string> {
-  return ref.host === GITLAB_HOST ? gitlabAuthEnv(token) : githubAuthEnv(token);
+  if (ref.host === GITLAB_HOST) return gitlabAuthEnv(token);
+  if (ref.host === BITBUCKET_HOST) return bitbucketAuthEnv(token);
+  return githubAuthEnv(token);
 }
 
 /**
@@ -253,7 +286,7 @@ export interface RepoAccess {
   /** Dono do resultado, no formato `acct:<id>`. */
   scope: string;
   /**
-   * Token da pessoa no site do repositório (GitHub ou GitLab), renovado se preciso. Nunca vai
+   * Token da pessoa no site do repositório (GitHub, GitLab ou Bitbucket), renovado se preciso. Nunca vai
    * para log, URL ou arquivo.
    */
   token(ref: RepoRef): Promise<string>;
@@ -323,7 +356,7 @@ export async function runAnalysisJob(
       cloneUrl(ref),
       dir,
     ];
-    // fora do try do clone: "conecte o GitLab/GitHub" chega à pessoa como foi escrito
+    // fora do try do clone: "conecte o GitHub/GitLab/Bitbucket" chega à pessoa como foi escrito
     const env = access ? { ...GIT_ENV, ...cloneAuthEnv(ref, await access.token(ref)) } : GIT_ENV;
     try {
       await run('git', [...gitSafety(options.allowLocalClone ?? false), ...args], {

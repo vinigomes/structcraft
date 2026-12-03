@@ -17,7 +17,7 @@ import { redactUrl } from '../core/security/redact.js';
 import { stableStringify } from '../core/serialize.js';
 import { TOOL_NAME, TOOL_VERSION } from '../core/version.js';
 import { MAX_REPO_LIST } from './auth/github.js';
-import type { AccountContext } from './auth/server.js';
+import { PROVIDER_NAMES, type AccountContext } from './auth/server.js';
 import { toolName } from './server.js';
 
 /**
@@ -40,7 +40,7 @@ const REMOTE_COMMANDS = [
 /** Campos que apontariam para o sistema de arquivos do servidor: removidos do schema remoto. */
 const LOCAL_FIELDS = ['path', 'model', 'save', 'out', 'actionsFile', 'baseline'];
 
-/** No modo online nada é gravado: todas as tools só leem (e buscam o repo no GitHub ou no GitLab). */
+/** No modo online nada é gravado: todas as tools só leem (e buscam o repo no GitHub, GitLab ou Bitbucket). */
 const REMOTE_ANNOTATIONS = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -51,13 +51,13 @@ const REMOTE_ANNOTATIONS = {
 const publicRepoField = z
   .string()
   .describe(
-    'Repositório PÚBLICO do GitHub ("dono/repo", "https://github.com/dono/repo" ou ".../tree/<branch>") ou do GitLab ("gitlab.com/grupo/projeto" ou ".../-/tree/<branch>")',
+    'Repositório PÚBLICO do GitHub ("dono/repo", "https://github.com/dono/repo" ou ".../tree/<branch>"), do GitLab ("gitlab.com/grupo/projeto" ou ".../-/tree/<branch>") ou do Bitbucket ("bitbucket.org/workspace/repo" ou ".../src/<branch>")',
   );
 
 const accountRepoField = z
   .string()
   .describe(
-    'Repositório público ou privado do GitHub ("dono/repo", "https://github.com/dono/repo" ou ".../tree/<branch>"; o app do StructCraft precisa estar instalado nele) ou do GitLab ("gitlab.com/grupo/projeto" ou ".../-/tree/<branch>"; com o GitLab conectado à conta)',
+    'Repositório público ou privado do GitHub ("dono/repo", "https://github.com/dono/repo" ou ".../tree/<branch>"; o app do StructCraft precisa estar instalado nele), do GitLab ("gitlab.com/grupo/projeto" ou ".../-/tree/<branch>"; com o GitLab conectado à conta) ou do Bitbucket ("bitbucket.org/workspace/repo" ou ".../src/<branch>"; com o Bitbucket conectado à conta)',
   );
 
 export interface RemoteMcpOptions {
@@ -103,16 +103,16 @@ export function createRemoteMcpServer({
   const access = account?.access;
   const repoField = account ? accountRepoField : publicRepoField;
   const kind = account
-    ? 'repositório do GitHub ou do GitLab, público ou privado'
-    : 'repositório público do GitHub ou do GitLab';
+    ? 'repositório do GitHub, do GitLab ou do Bitbucket, público ou privado'
+    : 'repositório público do GitHub, do GitLab ou do Bitbucket';
   const server = new McpServer(
     { name: `${TOOL_NAME}-online`, version: TOOL_VERSION },
     {
       instructions: [
         account
-          ? 'StructCraft online analisa a estrutura de repositórios do GitHub e do GitLab (TypeScript/JavaScript), inclusive privados, com o acesso que o usuário deu ao StructCraft.'
-          : 'StructCraft online analisa a estrutura de repositórios PÚBLICOS do GitHub e do GitLab (TypeScript/JavaScript).',
-        'Toda tool recebe "repo" (ex.: "expressjs/express" ou "gitlab.com/grupo/projeto"). A primeira chamada clona e analisa; as seguintes usam o resultado guardado.',
+          ? 'StructCraft online analisa a estrutura de repositórios do GitHub, do GitLab e do Bitbucket (TypeScript/JavaScript), inclusive privados, com o acesso que o usuário deu ao StructCraft.'
+          : 'StructCraft online analisa a estrutura de repositórios PÚBLICOS do GitHub, do GitLab e do Bitbucket (TypeScript/JavaScript).',
+        'Toda tool recebe "repo" (ex.: "expressjs/express", "gitlab.com/grupo/projeto" ou "bitbucket.org/workspace/repo"). A primeira chamada clona e analisa; as seguintes usam o resultado guardado.',
         'Se a resposta vier com status "em-andamento", a análise ainda está rodando: chame a mesma tool de novo em alguns segundos.',
         'IDs de nó seguem "<repo>:<caminho>", ex.: "express:lib/router". Use structcraft_tree para descobrir IDs.',
         'Fluxo sugerido: structcraft_scan → structcraft_cycles / structcraft_rules_check → structcraft_deps / structcraft_matrix → structcraft_simulate.',
@@ -229,8 +229,11 @@ export function createRemoteMcpServer({
             account.logins.gitlab
               ? 'No GitLab, o StructCraft lê os projetos que a conta conectada acessa.'
               : '',
+            account.logins.bitbucket
+              ? 'No Bitbucket, o StructCraft lê os repositórios dos workspaces de que a conta conectada é membro.'
+              : '',
             account.connectable.length > 0
-              ? `Para conectar ${account.connectable.map((p) => (p === 'gitlab' ? 'o GitLab' : 'o GitHub')).join(' e ')}, abra ${contaUrl}.`
+              ? `Para conectar ${account.connectable.map((p) => `o ${PROVIDER_NAMES[p]}`).join(' e ')}, abra ${contaUrl}.`
               : '',
           ]
             .filter(Boolean)
@@ -250,7 +253,7 @@ export function createRemoteMcpServer({
       {
         title: 'list-repos',
         description:
-          'Repositórios do GitHub e do GitLab, públicos e privados, que o usuário alcança pelo StructCraft e pode analisar aqui',
+          'Repositórios do GitHub, do GitLab e do Bitbucket, públicos e privados, que o usuário alcança pelo StructCraft e pode analisar aqui',
         inputSchema: z.object({
           filter: z
             .string()

@@ -12,7 +12,7 @@ export interface GitHubAppConfig {
   appSlug?: string;
 }
 
-/** Tokens de um site de código (GitHub ou GitLab). */
+/** Tokens de um site de código (GitHub, GitLab ou Bitbucket). */
 export interface OAuthTokens {
   accessToken: string;
   /** Epoch ms; ausente quando o app não usa tokens que expiram. */
@@ -23,9 +23,9 @@ export interface OAuthTokens {
 
 export type GitHubTokens = OAuthTokens;
 
-/** Conta da pessoa no site: id numérico estável e nome de usuário. */
+/** Conta da pessoa no site: id estável (número no GitHub e no GitLab, uuid no Bitbucket) e nome de usuário. */
 export interface GitUser {
-  id: number;
+  id: number | string;
   login: string;
 }
 
@@ -33,7 +33,7 @@ export type GitHubUser = GitUser;
 
 /** Um repositório que a pessoa alcança pelo StructCraft. */
 export interface RepoListing {
-  /** "dono/repo" no GitHub; "gitlab.com/grupo/projeto" no GitLab (o que `parseRepo` aceita). */
+  /** "dono/repo" no GitHub; "gitlab.com/grupo/projeto" e "bitbucket.org/ws/repo" (o que `parseRepo` aceita). */
   repo: string;
   private: boolean;
   defaultBranch: string;
@@ -48,7 +48,7 @@ export interface RepoList {
 /** Teto de repositórios lidos numa listagem (10 páginas de 100). */
 export const MAX_REPO_LIST = 1000;
 
-/** Login e leitura de repositórios num site de código (GitHub ou GitLab), com OAuth e PKCE. */
+/** Login e leitura de repositórios num site de código (GitHub, GitLab ou Bitbucket), com OAuth. */
 export interface GitOAuth {
   authorizeUrl(params: { state: string; codeChallenge: string; redirectUri: string }): string;
   exchangeCode(code: string, verifier: string, redirectUri: string): Promise<OAuthTokens>;

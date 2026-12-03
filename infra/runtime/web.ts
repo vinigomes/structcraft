@@ -40,12 +40,12 @@ const running = await startServe({
   ...(auth ? { auth } : {}),
 });
 console.log(
-  `StructCraft online em ${running.url}${auth ? `, com login pelo ${auth.providers.includes('gitlab') ? 'GitHub e GitLab' : 'GitHub'}` : ''}`,
+  `StructCraft online em ${running.url}${auth ? `, com login por ${auth.providers.join(', ')}` : ''}`,
 );
 
 /**
  * Login com GitHub: liga quando a stack informa o client id do GitHub App. Os segredos (do app,
- * da chave do serviço e, com GitLab, do aplicativo no gitlab.com) vêm do Parameter Store; as
+ * da chave do serviço e, com GitLab ou Bitbucket, dos aplicativos deles) vêm do Parameter Store; as
  * contas ficam no DynamoDB. Se algo faltar, o serviço sobe anônimo, como antes, e registra o
  * motivo no log.
  */
@@ -57,12 +57,15 @@ async function loginFromEnvironment(): Promise<AuthServer | undefined> {
       secret: `${prefix}github-client-secret`,
       key: `${prefix}auth-key`,
       gitlab: `${prefix}gitlab-client-secret`,
+      bitbucket: `${prefix}bitbucket-client-secret`,
     };
     const withGitLab = Boolean(process.env['STRUCTCRAFT_GITLAB_CLIENT_ID']);
+    const withBitbucket = Boolean(process.env['STRUCTCRAFT_BITBUCKET_CLIENT_ID']);
     const secrets = await readSecureParameters([
       names.secret,
       names.key,
       ...(withGitLab ? [names.gitlab] : []),
+      ...(withBitbucket ? [names.bitbucket] : []),
     ]);
     const kv = dynamoKeyValueStore(requiredEnv('STRUCTCRAFT_AUTH_TABLE'));
     return authFromEnv(
@@ -71,6 +74,7 @@ async function loginFromEnvironment(): Promise<AuthServer | undefined> {
         STRUCTCRAFT_GITHUB_CLIENT_SECRET: secrets[names.secret],
         STRUCTCRAFT_AUTH_KEY: secrets[names.key],
         ...(withGitLab ? { STRUCTCRAFT_GITLAB_CLIENT_SECRET: secrets[names.gitlab] } : {}),
+        ...(withBitbucket ? { STRUCTCRAFT_BITBUCKET_CLIENT_SECRET: secrets[names.bitbucket] } : {}),
       },
       publicUrl.replace(/\/$/, ''),
       kv,

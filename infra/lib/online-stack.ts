@@ -35,6 +35,11 @@ export interface OnlineStackProps extends StackProps {
    * login com GitLab também liga; o segredo fica em `<secretsPrefix>gitlab-client-secret`.
    */
   gitlabClientId?: string;
+  /**
+   * Key do consumidor OAuth no Bitbucket Cloud. Com ela (e o login com GitHub ligado), o login com
+   * Bitbucket também liga; o secret fica em `<secretsPrefix>bitbucket-client-secret`.
+   */
+  bitbucketClientId?: string;
   /** Prefixo dos parâmetros de segredo no Parameter Store. Padrão: /structcraft/. */
   secretsPrefix?: string;
   /**
@@ -192,6 +197,9 @@ export class StructcraftOnlineStack extends Stack {
               STRUCTCRAFT_SECRETS_PREFIX: secretsPrefix,
               ...(props.githubAppSlug ? { STRUCTCRAFT_GITHUB_APP_SLUG: props.githubAppSlug } : {}),
               ...(props.gitlabClientId ? { STRUCTCRAFT_GITLAB_CLIENT_ID: props.gitlabClientId } : {}),
+              ...(props.bitbucketClientId
+                ? { STRUCTCRAFT_BITBUCKET_CLIENT_ID: props.bitbucketClientId }
+                : {}),
             }
           : {}),
       },
@@ -209,6 +217,7 @@ export class StructcraftOnlineStack extends Stack {
         'github-client-secret',
         'auth-key',
         ...(props.gitlabClientId ? ['gitlab-client-secret'] : []),
+        ...(props.bitbucketClientId ? ['bitbucket-client-secret'] : []),
       ];
       this.web.addToRolePolicy(
         new PolicyStatement({

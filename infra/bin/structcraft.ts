@@ -4,6 +4,7 @@
  *   budgetEmail, monthlyBudgetUsd  alarme de orçamento
  *   githubClientId, githubAppSlug  liga o login com GitHub (segredos no Parameter Store)
  *   gitlabClientId  liga também o login com GitLab (segredo no Parameter Store)
+ *   bitbucketClientId  liga também o login com Bitbucket (segredo no Parameter Store)
  */
 import { App, Tags } from 'aws-cdk-lib';
 
@@ -25,6 +26,7 @@ const budget = context('monthlyBudgetUsd');
 const githubClientId = context('githubClientId');
 const githubAppSlug = context('githubAppSlug');
 const gitlabClientId = context('gitlabClientId');
+const bitbucketClientId = context('bitbucketClientId');
 const existingProviderArn = context('githubOidcProviderArn');
 
 new StructcraftOnlineStack(app, 'StructcraftOnline', {
@@ -37,6 +39,7 @@ new StructcraftOnlineStack(app, 'StructcraftOnline', {
   ...(githubClientId ? { githubClientId } : {}),
   ...(githubAppSlug ? { githubAppSlug } : {}),
   ...(gitlabClientId ? { gitlabClientId } : {}),
+  ...(bitbucketClientId ? { bitbucketClientId } : {}),
 });
 
 new DeployAccessStack(app, 'StructcraftDeployAccess', {

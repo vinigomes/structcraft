@@ -123,7 +123,7 @@ async function accessFor(
   };
 }
 
-/** O slug do evento: "dono/repo[@ref]" ou "gitlab.com/grupo/projeto[@ref]". */
+/** O slug do evento: "dono/repo[@ref]", "gitlab.com/grupo/projeto[@ref]" ou "bitbucket.org/ws/repo[@ref]". */
 function repoOf(event: unknown): string {
   const repo = (event as Partial<WorkerEvent> | null)?.repo;
   if (typeof repo !== 'string') throw new RemoteError('Evento sem repositório.', 400);

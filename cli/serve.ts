@@ -6,6 +6,7 @@ import { Command, Option } from 'commander';
 
 import { createRegistry, type CommandRegistry } from '../core/commands/index.js';
 import {
+  BITBUCKET_HOST,
   GITLAB_HOST,
   parseRepo,
   RemoteAnalyzer,
@@ -29,6 +30,7 @@ import {
   accountLoginPage,
   accountPage,
   authFromEnv,
+  PROVIDER_NAMES as SITE_NAMES,
   progressPage,
   type AccountContext,
   type AuthServer,
@@ -184,7 +186,9 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
           200,
           accountLoginPage(
             '/conta/entrar',
-            options.auth.providers.includes('gitlab') ? '/conta/entrar?com=gitlab' : undefined,
+            options.auth.providers
+              .filter((p) => p !== 'github')
+              .map((p) => ({ name: SITE_NAMES[p], url: `/conta/entrar?com=${p}` })),
           ),
         );
       }
@@ -207,7 +211,7 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
               const login = account.logins[provider];
               const problem = list.problems?.find((p) => p.provider === provider)?.message;
               return {
-                name: provider === 'gitlab' ? 'GitLab' : 'GitHub',
+                name: SITE_NAMES[provider],
                 ...(login !== undefined ? { login } : {}),
                 connectUrl: `/conta/entrar?com=${provider}`,
                 ...(problem ? { problem: redactUrl(problem) } : {}),
@@ -283,7 +287,7 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
       return send(res, 200, 'text/html; charset=utf-8', renderAppHtml(payload));
     }
 
-    // /r/dono/repo (GitHub) ou /r/gitlab.com/grupo[/sub]/projeto (GitLab)
+    // /r/dono/repo (GitHub), /r/gitlab.com/grupo[/sub]/projeto (GitLab) ou /r/bitbucket.org/ws/repo
     const view = /^\/r\/((?:[^/]+\/)+[^/]+)\/?$/.exec(path);
     if (view?.[1]) {
       let ref: RepoRef;
@@ -332,10 +336,15 @@ function withRef(ref: RepoRef, extra: string | null): RepoRef {
   return extra ? withBranch(ref, extra) : ref;
 }
 
-/** "dono/repo" ou "gitlab.com/grupo/projeto", vindo do caminho /r/... */
+/** "dono/repo", "gitlab.com/grupo/projeto" ou "bitbucket.org/ws/repo", vindo do caminho /r/... */
 function parseViewPath(raw: string): RepoRef {
   const parts = raw.split('/').map((part) => decodeURIComponent(part));
-  if (parts[0]?.toLowerCase() === GITLAB_HOST) return parseRepo(`https://${parts.join('/')}`);
+  const site = parts[0]?.toLowerCase();
+  if (site === GITLAB_HOST) return parseRepo(`https://${parts.join('/')}`);
+  if (site === BITBUCKET_HOST) {
+    if (parts.length !== 3) throw new RemoteError('Repositório inválido.', 400);
+    return parseRepo(`https://${parts.join('/')}`);
+  }
   if (parts.length !== 2) throw new RemoteError('Repositório inválido.', 400);
   return parseRepo(parts.join('/'));
 }
