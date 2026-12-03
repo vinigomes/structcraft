@@ -10,7 +10,7 @@ import {
 } from '../../core/remote/github.js';
 import { isClientIdUrl, type DocumentFetcher } from './cimd.js';
 import { randomToken, s256, safeEqual, sha256, sign, type Sealer } from './crypto.js';
-import type { GitHubOAuth, GitHubTokens } from './github.js';
+import type { GitHubOAuth, GitHubTokens, RepoList } from './github.js';
 import { getJson, putJson, takeJson, type KeyValueStore } from './kv.js';
 import { consentPage, errorPage, PAGE_HEADERS } from './pages.js';
 
@@ -102,6 +102,8 @@ export interface AccountContext {
   login: string;
   /** Acesso aos repositórios da pessoa, para o `RemoteAnalyzer`. */
   access: RepoAccess;
+  /** Repositórios que a pessoa alcança pelo app do StructCraft. */
+  listRepos(limit: number): Promise<RepoList>;
   /** Link para instalar o app do StructCraft no GitHub em mais repositórios. */
   installUrl?: string;
 }
@@ -621,6 +623,7 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         accountId,
         login: account.github.login,
         access,
+        listRepos: async (limit: number) => github.repos(await githubToken(accountId), limit),
         ...(github.installUrl ? { installUrl: github.installUrl } : {}),
       };
     },

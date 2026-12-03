@@ -15,6 +15,7 @@ import {
 import { redactUrl } from '../core/security/redact.js';
 import { stableStringify } from '../core/serialize.js';
 import { TOOL_NAME, TOOL_VERSION } from '../core/version.js';
+import { MAX_REPO_LIST } from './auth/github.js';
 import type { AccountContext } from './auth/server.js';
 import { toolName } from './server.js';
 
@@ -114,7 +115,7 @@ export function createRemoteMcpServer({
         'Fluxo sugerido: structcraft_scan → structcraft_cycles / structcraft_rules_check → structcraft_deps / structcraft_matrix → structcraft_simulate.',
         'structcraft_open_ui devolve o link da interface interativa (matriz, mapa nivelado) para mostrar ao usuário.',
         account
-          ? 'Se faltar acesso a um repositório, structcraft_account mostra a conta conectada e o link para instalar o app do StructCraft em mais repositórios.'
+          ? 'structcraft_list_repos lista os repositórios que o usuário deu ao app do StructCraft. Se faltar acesso a um repositório, structcraft_account mostra a conta conectada e o link para instalar o app em mais repositórios.'
           : 'Repositórios privados não funcionam aqui: oriente o usuário a rodar localmente com "npx structcraft mcp-config <pasta>".',
       ].join(' '),
     },
@@ -218,6 +219,68 @@ export function createRemoteMcpServer({
           content: [{ type: 'text' as const, text: stableStringify(payload) }],
           structuredContent: payload,
         };
+      },
+    );
+  }
+
+  if (account) {
+    server.registerTool(
+      toolName('list-repos'),
+      {
+        title: 'list-repos',
+        description:
+          'Repositórios do GitHub, públicos e privados, que o usuário deu ao app do StructCraft e pode analisar aqui',
+        inputSchema: z.object({
+          filter: z
+            .string()
+            .max(100)
+            .optional()
+            .describe('Trecho do nome para filtrar, sem diferenciar maiúsculas (ex.: "api")'),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(MAX_REPO_LIST)
+            .optional()
+            .describe('Quantos repositórios no máximo (padrão 200)'),
+        }),
+        annotations: REMOTE_ANNOTATIONS,
+      },
+      async (args: { filter?: string | undefined; limit?: number | undefined }) => {
+        try {
+          const filter = args.filter?.trim().toLowerCase() ?? '';
+          // com filtro, lê até o teto e corta depois, para o filtro não perder repositórios
+          const limit = args.limit ?? 200;
+          const list = await account.listRepos(filter ? MAX_REPO_LIST : limit);
+          const matching = filter
+            ? list.repos.filter((r) => r.repo.toLowerCase().includes(filter))
+            : list.repos;
+          const repos = matching.slice(0, limit).map((r) => ({
+            repo: r.repo,
+            privado: r.private,
+            branchPadrao: r.defaultBranch,
+          }));
+          const truncated = list.truncated || matching.length > repos.length;
+          const payload = {
+            github: account.login,
+            total: repos.length,
+            repositorios: repos,
+            ...(truncated ? { incompleta: true } : {}),
+            ...(account.installUrl ? { instalarApp: account.installUrl } : {}),
+            mensagem:
+              repos.length === 0
+                ? filter
+                  ? 'Nenhum repositório com esse nome. Para incluir outro, instale o app do StructCraft nele.'
+                  : 'Nenhum repositório disponível. Para analisar um repositório, instale o app do StructCraft nele.'
+                : 'Use o campo "repo" em qualquer tool do StructCraft. Para incluir outro repositório, instale o app do StructCraft nele.',
+          };
+          return {
+            content: [{ type: 'text' as const, text: stableStringify(payload) }],
+            structuredContent: payload,
+          };
+        } catch (error) {
+          return errorResult(error);
+        }
       },
     );
   }

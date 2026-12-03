@@ -80,6 +80,15 @@ class FakeGitHub implements GitHubOAuth {
     this.tokensUsed.push(token);
     return Promise.resolve(this.readable);
   }
+  repos(token: string, limit: number) {
+    this.tokensUsed.push(token);
+    const all = [
+      { repo: 'acme/api', private: true, defaultBranch: 'main' },
+      { repo: 'acme/privado', private: true, defaultBranch: 'develop' },
+      { repo: 'pessoa/site', private: false, defaultBranch: 'main' },
+    ];
+    return Promise.resolve({ repos: all.slice(0, limit), truncated: all.length > limit });
+  }
   private tokens(access: string): GitHubTokens {
     return {
       accessToken: access,
@@ -408,6 +417,24 @@ describe('MCP com login', () => {
     const account = await call('structcraft_account', {});
     expect(account.structuredContent?.['github']).toEqual({ login: 'pessoa', conectado: true });
     expect(account.structuredContent?.['instalarApp']).toBe(github.installUrl);
+
+    expect(names).toContain('structcraft_list_repos');
+    const repos = await call('structcraft_list_repos', {});
+    expect(repos.structuredContent?.['github']).toBe('pessoa');
+    expect(repos.structuredContent?.['repositorios']).toEqual([
+      { repo: 'acme/api', privado: true, branchPadrao: 'main' },
+      { repo: 'acme/privado', privado: true, branchPadrao: 'develop' },
+      { repo: 'pessoa/site', privado: false, branchPadrao: 'main' },
+    ]);
+    expect(repos.structuredContent?.['incompleta']).toBeUndefined();
+    const filtered = await call('structcraft_list_repos', { filter: 'ACME', limit: 1 });
+    expect(filtered.structuredContent?.['repositorios']).toEqual([
+      { repo: 'acme/api', privado: true, branchPadrao: 'main' },
+    ]);
+    expect(filtered.structuredContent?.['incompleta']).toBe(true);
+    const none = await call('structcraft_list_repos', { filter: 'nada' });
+    expect(none.structuredContent?.['total']).toBe(0);
+    expect(none.structuredContent?.['instalarApp']).toBe(github.installUrl);
   });
 
   it('reconfere o acesso antes de servir um resultado guardado', async () => {
@@ -558,5 +585,49 @@ describe('peças do login', () => {
     );
     expect(calls).toEqual(['https://github.com/login/oauth/access_token']);
     expect(gh.installUrl).toBe('https://github.com/apps/structcraft/installations/new');
+  });
+
+  it('cliente do GitHub: lista os repositórios de todas as instalações, paginado e em ordem', async () => {
+    const calls: { url: string; auth: string | null }[] = [];
+    const page = (n: number, prefix: string) =>
+      Array.from({ length: n }, (_, i) => ({
+        full_name: `${prefix}/r${String(i).padStart(3, '0')}`,
+        private: i % 2 === 0,
+        default_branch: 'main',
+      }));
+    const gh = createGitHubOAuth({ clientId: 'Iv1.teste', clientSecret: 'segredo' }, (url, init) => {
+      calls.push({ url, auth: new Headers(init?.headers).get('authorization') });
+      const u = new URL(url);
+      const n = u.searchParams.get('page');
+      let body: unknown = {};
+      if (u.pathname === '/user/installations') body = { installations: [{ id: 9 }, { id: 3 }] };
+      else if (u.pathname === '/user/installations/3/repositories')
+        body = { repositories: n === '1' ? page(100, 'zeta') : page(5, 'zeta-b') };
+      else if (u.pathname === '/user/installations/9/repositories')
+        // o mesmo repositório pode aparecer em duas instalações
+        body = { repositories: [{ full_name: 'alfa/app', private: true }, ...page(1, 'zeta')] };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    });
+    const all = await gh.repos('ghu_x', 1000);
+    expect(all.truncated).toBe(false);
+    expect(all.repos).toHaveLength(106);
+    expect(all.repos[0]).toEqual({ repo: 'alfa/app', private: true, defaultBranch: 'main' });
+    expect(all.repos.map((r) => r.repo)).toEqual([...all.repos.map((r) => r.repo)].sort());
+    expect(calls.every((c) => c.auth === 'Bearer ghu_x')).toBe(true);
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual([
+      '/user/installations',
+      '/user/installations/3/repositories',
+      '/user/installations/3/repositories',
+      '/user/installations/9/repositories',
+    ]);
+
+    const few = await gh.repos('ghu_x', 10);
+    expect(few.truncated).toBe(true);
+    expect(few.repos).toHaveLength(10);
+
+    const refused = createGitHubOAuth({ clientId: 'c', clientSecret: 's' }, () =>
+      Promise.resolve(new Response('{}', { status: 401 })),
+    );
+    await expect(refused.repos('ghu_x', 10)).rejects.toThrow(/Conecte o GitHub de novo/);
   });
 });

@@ -25,6 +25,23 @@ export interface GitHubUser {
   login: string;
 }
 
+/** Um repositório que a pessoa alcança pelo app do StructCraft. */
+export interface RepoListing {
+  /** "dono/repo". */
+  repo: string;
+  private: boolean;
+  defaultBranch: string;
+}
+
+export interface RepoList {
+  repos: RepoListing[];
+  /** Havia mais repositórios do que o limite pedido. */
+  truncated: boolean;
+}
+
+/** Teto de repositórios lidos numa listagem (10 páginas de 100). */
+export const MAX_REPO_LIST = 1000;
+
 export interface GitHubOAuth {
   authorizeUrl(params: { state: string; codeChallenge: string; redirectUri: string }): string;
   exchangeCode(code: string, verifier: string, redirectUri: string): Promise<GitHubTokens>;
@@ -32,11 +49,23 @@ export interface GitHubOAuth {
   user(accessToken: string): Promise<GitHubUser>;
   /** A pessoa (com o app) consegue ler esse repositório? */
   canRead(accessToken: string, owner: string, repo: string): Promise<boolean>;
+  /** Repositórios em que o app está instalado e que a pessoa lê, em ordem alfabética. */
+  repos(accessToken: string, limit: number): Promise<RepoList>;
   /** Link para instalar o app em mais repositórios, se o nome curto do app for conhecido. */
   installUrl?: string;
 }
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+interface InstallationsPage {
+  installations?: { id?: unknown }[];
+}
+
+interface ReposPage {
+  repositories?: { full_name?: unknown; private?: unknown; default_branch?: unknown }[];
+}
+
+const PER_PAGE = 100;
 
 interface TokenResponse {
   access_token?: string;
@@ -120,6 +149,49 @@ export function createGitHubOAuth(
       if (res.status === 404 || res.status === 403 || res.status === 401) return false;
       if (!res.ok) throw new RemoteError('O GitHub não respondeu; tente de novo em instantes.', 502);
       return true;
+    },
+    async repos(accessToken, limit) {
+      const max = Math.max(1, Math.min(Math.floor(limit), MAX_REPO_LIST));
+      const page = async <T>(path: string): Promise<T> => {
+        const res = await api(path, accessToken);
+        if (res.status === 401)
+          throw new RemoteError('O GitHub recusou o acesso. Conecte o GitHub de novo.', 401);
+        if (!res.ok) throw new RemoteError('O GitHub não respondeu; tente de novo em instantes.', 502);
+        return (await res.json()) as T;
+      };
+      // instalações do app que a pessoa enxerga; cada uma tem seus repositórios
+      const ids: number[] = [];
+      for (let n = 1; ; n++) {
+        const body = await page<InstallationsPage>(`/user/installations?per_page=${PER_PAGE}&page=${n}`);
+        const items = body.installations ?? [];
+        for (const item of items) if (typeof item.id === 'number') ids.push(item.id);
+        if (items.length < PER_PAGE || n * PER_PAGE >= MAX_REPO_LIST) break;
+      }
+      const found = new Map<string, RepoListing>();
+      let truncated = false;
+      outer: for (const id of ids.sort((a, b) => a - b)) {
+        for (let n = 1; ; n++) {
+          const body = await page<ReposPage>(
+            `/user/installations/${String(id)}/repositories?per_page=${PER_PAGE}&page=${n}`,
+          );
+          const items = body.repositories ?? [];
+          for (const item of items) {
+            if (typeof item.full_name !== 'string') continue;
+            if (found.size >= max && !found.has(item.full_name)) {
+              truncated = true;
+              break outer;
+            }
+            found.set(item.full_name, {
+              repo: item.full_name,
+              private: item.private === true,
+              defaultBranch: typeof item.default_branch === 'string' ? item.default_branch : 'main',
+            });
+          }
+          if (items.length < PER_PAGE) break;
+        }
+      }
+      const repos = [...found.values()].sort((a, b) => (a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0));
+      return { repos, truncated };
     },
     ...(config.appSlug
       ? { installUrl: `https://github.com/apps/${encodeURIComponent(config.appSlug)}/installations/new` }
