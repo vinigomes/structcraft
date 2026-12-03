@@ -1,4 +1,10 @@
-import { RemoteError, type ResultStore, type StoredAnalysis } from '../../core/remote/github.js';
+import {
+  ACCOUNT_SCOPE_PREFIX,
+  RemoteError,
+  storeKeyOf,
+  type ResultStore,
+  type StoredAnalysis,
+} from '../../core/remote/github.js';
 import type { BlobStore } from './ports.js';
 
 /** Resultados de repositórios públicos ficam sob este prefixo (a regra de ciclo de vida do S3 usa o mesmo). */
@@ -6,7 +12,14 @@ export const RESULTS_PREFIX = 'public/';
 /** Falhas de análise ficam sob este prefixo, por pouco tempo, para quem está esperando o resultado. */
 export const ERRORS_PREFIX = 'errors/';
 
-export const resultKey = (slug: string): string => `${RESULTS_PREFIX}${slug}.json`;
+/** Resultados de uma conta ficam sob este prefixo, separados dos públicos. */
+export const ACCOUNTS_PREFIX = 'accounts/';
+
+/** Objeto do S3 para a chave de `storeKey()`: `acct:<id>/<slug>` vai para `accounts/<id>/<slug>.json`. */
+export const resultKey = (key: string): string =>
+  key.startsWith(ACCOUNT_SCOPE_PREFIX)
+    ? `${ACCOUNTS_PREFIX}${key.slice(ACCOUNT_SCOPE_PREFIX.length)}.json`
+    : `${RESULTS_PREFIX}${key}.json`;
 export const errorKey = (slug: string): string => `${ERRORS_PREFIX}${slug}.json`;
 
 export interface StoredError {
@@ -41,14 +54,14 @@ export class BlobResultStore implements ResultStore {
     const body = await this.blobs.get(resultKey(key));
     if (body === undefined) return undefined;
     const parsed = parseAnalysis(body);
-    if (!parsed || parsed.key !== key) return undefined;
+    if (!parsed || storeKeyOf(parsed) !== key) return undefined;
     if (this.now() - parsed.analyzedAt > this.options.ttlMs) return undefined;
     return parsed;
   }
 
   async put(analysis: StoredAnalysis): Promise<void> {
     if (this.options.readOnly) return;
-    await this.blobs.put(resultKey(analysis.key), JSON.stringify(analysis));
+    await this.blobs.put(resultKey(storeKeyOf(analysis)), JSON.stringify(analysis));
   }
 
   /** Falha registrada para esse repositório depois de `since`, se houver. */

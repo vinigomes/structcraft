@@ -18,6 +18,7 @@ import { buildPayload, renderAppHtml } from '../core/report/html.js';
 import { redactUrl } from '../core/security/redact.js';
 import { renderLanding, renderLoading } from '../core/site/landing.js';
 import { TOOL_VERSION } from '../core/version.js';
+import { authFromEnv, type AccountContext, type AuthServer } from '../mcp/auth/index.js';
 import { createRemoteMcpServer } from '../mcp/remote.js';
 import type { CliIO } from './program.js';
 
@@ -40,6 +41,11 @@ export interface ServeOptions {
   toolWaitMs?: number;
   /** Análises novas (sem cache) por IP por hora. */
   perIpPerHour?: number;
+  /**
+   * Login com GitHub (servidor de autorização OAuth do MCP). Ligado, /mcp exige login e aceita
+   * repositórios privados; desligado, o serviço segue anônimo, só com repositórios públicos.
+   */
+  auth?: AuthServer;
 }
 
 export interface RunningServer {
@@ -85,7 +91,17 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
 
     if (path === '/health') return send(res, 200, 'text/plain; charset=utf-8', 'ok');
 
+    if (options.auth && (await options.auth.handle(req, res))) return;
+
     if (path === '/mcp') {
+      let account: AccountContext | undefined;
+      if (options.auth) {
+        account = await options.auth.authenticate(req);
+        if (!account) {
+          options.auth.challenge(req, res);
+          return;
+        }
+      }
       if (req.method !== 'POST') {
         return sendJson(res, 405, {
           jsonrpc: '2.0',
@@ -99,6 +115,7 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
         analyzer,
         publicUrl: publicUrl(req),
         ...(options.toolWaitMs !== undefined ? { waitMs: options.toolWaitMs } : {}),
+        ...(account && options.auth ? { account, viewLink: options.auth.viewLink.bind(options.auth) } : {}),
       });
       // sem sessionIdGenerator = modo sem sessão (um servidor por pedido)
       const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
@@ -163,6 +180,22 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
         const status = error instanceof RemoteError ? error.status : 500;
         return sendJson(res, status, { error: redactUrl((error as Error).message) });
       }
+    }
+
+    // link assinado (pessoal, 15 minutos) para um resultado de conta
+    const signed = /^\/s\/([A-Za-z0-9_.-]+)$/.exec(path);
+    if (signed?.[1]) {
+      const key = options.auth?.openViewLink(signed[1]);
+      const hit = key ? await analyzer.byStoreKey(key) : undefined;
+      if (!hit)
+        return send(
+          res,
+          404,
+          'text/plain; charset=utf-8',
+          'Link vencido ou inválido. Peça um link novo pelo assistente.',
+        );
+      const payload = buildPayload({ ...hit.model, workspace: hit.key }, hit.config, 'report');
+      return send(res, 200, 'text/html; charset=utf-8', renderAppHtml(payload));
     }
 
     const view = /^\/r\/([^/]+)\/([^/]+)\/?$/.exec(path);
@@ -306,13 +339,17 @@ export function serveSubcommand(io: CliIO, setExit: (code: number) => void): Com
     )
     .action(async (opts: { port: string; host: string; publicUrl: string; demoUrl: string }) => {
       try {
+        const auth = authFromEnv(process.env, opts.publicUrl.replace(/\/$/, ''));
         const running = await startServe({
           port: Number(opts.port),
           host: opts.host,
           ...(opts.publicUrl ? { publicUrl: opts.publicUrl } : {}),
           ...(opts.demoUrl ? { demoUrl: opts.demoUrl } : {}),
+          ...(auth ? { auth } : {}),
         });
-        io.stdout(`StructCraft online em ${running.url} (MCP em ${running.url}mcp)\n`);
+        io.stdout(
+          `StructCraft online em ${running.url} (MCP em ${running.url}mcp${auth ? ', com login pelo GitHub' : ''})\n`,
+        );
         await new Promise<void>((done) => {
           const stop = () => {
             void running.close().then(done);

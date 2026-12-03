@@ -82,6 +82,16 @@ describe('BlobResultStore', () => {
     expect(await store.get('acme/app')).toBeUndefined();
   });
 
+  it('resultado de conta fica em accounts/, separado do público, e não vaza para outra chave', async () => {
+    const blobs = new MemoryBlobs();
+    const store = new BlobResultStore(blobs, { ttlMs: 1e9 });
+    await store.put({ ...analysis('acme/app'), scope: 'acct:a1' });
+    expect([...blobs.items.keys()]).toEqual(['accounts/a1/acme/app.json']);
+    expect((await store.get('acct:a1/acme/app'))?.scope).toBe('acct:a1');
+    expect(await store.get('acme/app')).toBeUndefined();
+    expect(await store.get('acct:a2/acme/app')).toBeUndefined();
+  });
+
   it('só devolve falhas registradas depois do início da espera', async () => {
     const store = new BlobResultStore(new MemoryBlobs(), { ttlMs: 1e9 });
     await store.recordFailure('acme/app', { message: 'falhou', status: 404, at: 50 });
@@ -93,6 +103,21 @@ describe('BlobResultStore', () => {
 });
 
 describe('createLambdaJob', () => {
+  it('recusa repositório privado até o token chegar à Lambda de análise', async () => {
+    const job = createLambdaJob({
+      store: new BlobResultStore(new MemoryBlobs(), { ttlMs: 1e9 }),
+      locks: new MemoryLocks(),
+      invoke: () => Promise.resolve(),
+      sleep: noSleep,
+    });
+    const access = {
+      scope: 'acct:a1',
+      token: () => Promise.resolve('t'),
+      canRead: () => Promise.resolve(true),
+    };
+    await expect(job(ref, access)).rejects.toMatchObject({ status: 501 });
+  });
+
   it('pega a trava, dispara a análise uma vez e devolve o resultado quando ele aparece', async () => {
     const blobs = new MemoryBlobs();
     const store = new BlobResultStore(blobs, { ttlMs: 1e9 });

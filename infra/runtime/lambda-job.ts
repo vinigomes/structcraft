@@ -1,4 +1,10 @@
-import { RemoteError, repoSlug, type AnalysisJob, type RepoRef } from '../../core/remote/github.js';
+import {
+  RemoteError,
+  repoSlug,
+  type AnalysisJob,
+  type RepoAccess,
+  type RepoRef,
+} from '../../core/remote/github.js';
 import type { InvokeWorker, LockTable } from './ports.js';
 import type { BlobResultStore } from './result-store.js';
 
@@ -33,7 +39,10 @@ export function createLambdaJob(options: LambdaJobOptions): AnalysisJob {
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
 
-  return async (ref: RepoRef) => {
+  return async (ref: RepoRef, access?: RepoAccess) => {
+    // o token da pessoa ainda não viaja até a Lambda de análise: só repositórios públicos aqui
+    if (access)
+      throw new RemoteError('Repositórios privados ainda não estão disponíveis neste servidor.', 501);
     const slug = repoSlug(ref);
     const started = now();
     if (await options.locks.acquire(lockId(slug), LOCK_TTL_SECONDS)) {
