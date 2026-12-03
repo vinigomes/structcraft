@@ -39,25 +39,38 @@ const running = await startServe({
   store,
   ...(auth ? { auth } : {}),
 });
-console.log(`StructCraft online em ${running.url}${auth ? ', com login pelo GitHub' : ''}`);
+console.log(
+  `StructCraft online em ${running.url}${auth ? `, com login pelo ${auth.providers.includes('gitlab') ? 'GitHub e GitLab' : 'GitHub'}` : ''}`,
+);
 
 /**
- * Login com GitHub: liga quando a stack informa o client id do GitHub App. Os dois segredos
- * (do app e a chave do serviço) vêm do Parameter Store; as contas ficam no DynamoDB.
- * Se algo faltar, o serviço sobe anônimo, como antes, e registra o motivo no log.
+ * Login com GitHub: liga quando a stack informa o client id do GitHub App. Os segredos (do app,
+ * da chave do serviço e, com GitLab, do aplicativo no gitlab.com) vêm do Parameter Store; as
+ * contas ficam no DynamoDB. Se algo faltar, o serviço sobe anônimo, como antes, e registra o
+ * motivo no log.
  */
 async function loginFromEnvironment(): Promise<AuthServer | undefined> {
   if (!process.env['STRUCTCRAFT_GITHUB_CLIENT_ID']) return undefined;
   try {
     const prefix = requiredEnv('STRUCTCRAFT_SECRETS_PREFIX');
-    const names = { secret: `${prefix}github-client-secret`, key: `${prefix}auth-key` };
-    const secrets = await readSecureParameters([names.secret, names.key]);
+    const names = {
+      secret: `${prefix}github-client-secret`,
+      key: `${prefix}auth-key`,
+      gitlab: `${prefix}gitlab-client-secret`,
+    };
+    const withGitLab = Boolean(process.env['STRUCTCRAFT_GITLAB_CLIENT_ID']);
+    const secrets = await readSecureParameters([
+      names.secret,
+      names.key,
+      ...(withGitLab ? [names.gitlab] : []),
+    ]);
     const kv = dynamoKeyValueStore(requiredEnv('STRUCTCRAFT_AUTH_TABLE'));
     return authFromEnv(
       {
         ...process.env,
         STRUCTCRAFT_GITHUB_CLIENT_SECRET: secrets[names.secret],
         STRUCTCRAFT_AUTH_KEY: secrets[names.key],
+        ...(withGitLab ? { STRUCTCRAFT_GITLAB_CLIENT_SECRET: secrets[names.gitlab] } : {}),
       },
       publicUrl.replace(/\/$/, ''),
       kv,

@@ -6,7 +6,14 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { startServe, type RunningServer } from '../../cli/serve.js';
-import { parseRepo, runAnalysisJob } from '../../core/remote/github.js';
+import {
+  parseRepo,
+  parseSlug,
+  repoSlug,
+  runAnalysisJob,
+  viewPath,
+  withBranch,
+} from '../../core/remote/github.js';
 import { FIXTURES_DIR } from '../helpers/golden.js';
 
 /** Repos git locais no lugar do GitHub: os testes não dependem de internet. */
@@ -87,13 +94,41 @@ describe('parseRepo', () => {
     for (const bad of [
       '/etc/passwd',
       '../x/y',
-      'https://gitlab.com/a/b',
+      'https://bitbucket.org/a/b',
+      'https://gitlab.example.com/a/b',
       'a/b/c',
       '.git/x',
       'a/b/tree/../../x',
+      'gitlab.com/so-um',
+      'gitlab.com/-g/p',
+      'gitlab.com/g/../p',
+      'gitlab.com/g/p/-/tree/../../x',
     ]) {
       expect(() => parseRepo(bad)).toThrow();
     }
+  });
+
+  it('aceita projetos do gitlab.com, com subgrupos e branch', () => {
+    expect(parseRepo('https://gitlab.com/grupo/app.git')).toEqual({
+      owner: 'grupo',
+      repo: 'app',
+      host: 'gitlab.com',
+    });
+    const nested = parseRepo('gitlab.com/grupo/sub/app/-/tree/release/v2?x=1');
+    expect(nested).toEqual({ owner: 'grupo/sub', repo: 'app', ref: 'release/v2', host: 'gitlab.com' });
+    expect(parseRepo('https://gitlab.com/grupo/app/-/merge_requests/3')).toEqual({
+      owner: 'grupo',
+      repo: 'app',
+      host: 'gitlab.com',
+    });
+    expect(repoSlug(nested)).toBe('gitlab.com/grupo/sub/app@release/v2');
+    expect(parseSlug(repoSlug(nested))).toEqual(nested);
+    expect(parseSlug('acme/app@feat/x')).toEqual({ owner: 'acme', repo: 'app', ref: 'feat/x' });
+    expect(() => parseSlug('github.com/acme/app')).toThrow();
+    expect(viewPath(nested)).toBe('/r/gitlab.com/grupo/sub/app?ref=release%2Fv2');
+    expect(viewPath({ owner: 'acme', repo: 'app' })).toBe('/r/acme/app');
+    expect(withBranch(nested, 'main').ref).toBe('main');
+    expect(() => withBranch(nested, '../x')).toThrow();
   });
 });
 

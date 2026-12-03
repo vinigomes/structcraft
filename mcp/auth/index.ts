@@ -1,10 +1,11 @@
 import { fetchClientDocument } from './cimd.js';
 import { AesGcmSealer, deriveKeys } from './crypto.js';
 import { createGitHubOAuth } from './github.js';
+import { createGitLabOAuth } from './gitlab.js';
 import { MemoryKeyValueStore, type KeyValueStore } from './kv.js';
 import { createAuthServer, type AuthServer } from './server.js';
 
-export { createAuthServer, type AccountContext, type AuthServer } from './server.js';
+export { createAuthServer, type AccountContext, type AuthServer, type Provider } from './server.js';
 export { MemoryKeyValueStore, type KeyValueStore } from './kv.js';
 export {
   ACCOUNT_PAGE_HEADERS,
@@ -20,6 +21,9 @@ export {
  *
  * - STRUCTCRAFT_GITHUB_CLIENT_ID / STRUCTCRAFT_GITHUB_CLIENT_SECRET: do GitHub App.
  * - STRUCTCRAFT_GITHUB_APP_SLUG: nome curto do app, para o link de instalação.
+ * - STRUCTCRAFT_GITLAB_CLIENT_ID / STRUCTCRAFT_GITLAB_CLIENT_SECRET: do aplicativo OAuth no
+ *   gitlab.com (escopos read_user, read_api e read_repository; volta em <url>/auth/callback/gitlab).
+ *   Opcionais: sem eles, só GitHub.
  * - STRUCTCRAFT_AUTH_KEY: chave do serviço em base64 (32 bytes ou mais), para cifrar e assinar.
  */
 export function authFromEnv(
@@ -35,6 +39,10 @@ export function authFromEnv(
     throw new Error('Login com GitHub precisa de STRUCTCRAFT_GITHUB_CLIENT_SECRET e STRUCTCRAFT_AUTH_KEY.');
   if (!issuer) throw new Error('Login com GitHub precisa da URL pública do serviço (--public-url).');
   const slug = env['STRUCTCRAFT_GITHUB_APP_SLUG'];
+  const gitlabId = env['STRUCTCRAFT_GITLAB_CLIENT_ID'];
+  const gitlabSecret = env['STRUCTCRAFT_GITLAB_CLIENT_SECRET'];
+  if (gitlabId && !gitlabSecret)
+    throw new Error('Login com GitLab precisa de STRUCTCRAFT_GITLAB_CLIENT_SECRET.');
   const keys = deriveKeys(Buffer.from(key, 'base64'));
   return createAuthServer({
     issuer,
@@ -42,6 +50,15 @@ export function authFromEnv(
     sealer: new AesGcmSealer(keys.sealing),
     signingKey: keys.signing,
     github: createGitHubOAuth({ clientId, clientSecret, ...(slug ? { appSlug: slug } : {}) }),
+    ...(gitlabId && gitlabSecret
+      ? {
+          gitlab: createGitLabOAuth({
+            clientId: gitlabId,
+            clientSecret: gitlabSecret,
+            redirectUri: `${issuer.replace(/\/$/, '')}/auth/callback/gitlab`,
+          }),
+        }
+      : {}),
     fetchClientDocument,
   });
 }

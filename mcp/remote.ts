@@ -8,6 +8,7 @@ import {
   RemoteError,
   repoSlug,
   storeKeyOf,
+  viewPath,
   type RemoteAnalyzer,
   type RepoRef,
   type StoredAnalysis,
@@ -39,7 +40,7 @@ const REMOTE_COMMANDS = [
 /** Campos que apontariam para o sistema de arquivos do servidor: removidos do schema remoto. */
 const LOCAL_FIELDS = ['path', 'model', 'save', 'out', 'actionsFile', 'baseline'];
 
-/** No modo online nada é gravado: todas as tools só leem (e buscam o repo no GitHub). */
+/** No modo online nada é gravado: todas as tools só leem (e buscam o repo no GitHub ou no GitLab). */
 const REMOTE_ANNOTATIONS = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -50,13 +51,13 @@ const REMOTE_ANNOTATIONS = {
 const publicRepoField = z
   .string()
   .describe(
-    'Repositório PÚBLICO do GitHub: "dono/repo", "https://github.com/dono/repo" ou ".../tree/<branch>"',
+    'Repositório PÚBLICO do GitHub ("dono/repo", "https://github.com/dono/repo" ou ".../tree/<branch>") ou do GitLab ("gitlab.com/grupo/projeto" ou ".../-/tree/<branch>")',
   );
 
 const accountRepoField = z
   .string()
   .describe(
-    'Repositório do GitHub, público ou privado (em que o app do StructCraft esteja instalado): "dono/repo", "https://github.com/dono/repo" ou ".../tree/<branch>"',
+    'Repositório público ou privado do GitHub ("dono/repo", "https://github.com/dono/repo" ou ".../tree/<branch>"; o app do StructCraft precisa estar instalado nele) ou do GitLab ("gitlab.com/grupo/projeto" ou ".../-/tree/<branch>"; com o GitLab conectado à conta)',
   );
 
 export interface RemoteMcpOptions {
@@ -101,21 +102,23 @@ export function createRemoteMcpServer({
 }: RemoteMcpOptions): McpServer {
   const access = account?.access;
   const repoField = account ? accountRepoField : publicRepoField;
-  const kind = account ? 'repositório do GitHub, público ou privado' : 'repositório público do GitHub';
+  const kind = account
+    ? 'repositório do GitHub ou do GitLab, público ou privado'
+    : 'repositório público do GitHub ou do GitLab';
   const server = new McpServer(
     { name: `${TOOL_NAME}-online`, version: TOOL_VERSION },
     {
       instructions: [
         account
-          ? 'StructCraft online analisa a estrutura de repositórios do GitHub (TypeScript/JavaScript), inclusive privados, com o acesso que o usuário deu ao app do StructCraft.'
-          : 'StructCraft online analisa a estrutura de repositórios PÚBLICOS do GitHub (TypeScript/JavaScript).',
-        'Toda tool recebe "repo" (ex.: "expressjs/express"). A primeira chamada clona e analisa; as seguintes usam o resultado guardado.',
+          ? 'StructCraft online analisa a estrutura de repositórios do GitHub e do GitLab (TypeScript/JavaScript), inclusive privados, com o acesso que o usuário deu ao StructCraft.'
+          : 'StructCraft online analisa a estrutura de repositórios PÚBLICOS do GitHub e do GitLab (TypeScript/JavaScript).',
+        'Toda tool recebe "repo" (ex.: "expressjs/express" ou "gitlab.com/grupo/projeto"). A primeira chamada clona e analisa; as seguintes usam o resultado guardado.',
         'Se a resposta vier com status "em-andamento", a análise ainda está rodando: chame a mesma tool de novo em alguns segundos.',
         'IDs de nó seguem "<repo>:<caminho>", ex.: "express:lib/router". Use structcraft_tree para descobrir IDs.',
         'Fluxo sugerido: structcraft_scan → structcraft_cycles / structcraft_rules_check → structcraft_deps / structcraft_matrix → structcraft_simulate.',
         'structcraft_open_ui devolve o link da interface interativa (matriz, mapa nivelado) para mostrar ao usuário.',
         account
-          ? 'structcraft_list_repos lista os repositórios que o usuário deu ao app do StructCraft. Se faltar acesso a um repositório, structcraft_account mostra a conta conectada e o link para instalar o app em mais repositórios.'
+          ? 'structcraft_list_repos lista os repositórios que o usuário alcança pelo StructCraft. Se faltar acesso a um repositório, structcraft_account mostra os sites conectados, o link para instalar o app em mais repositórios do GitHub e onde conectar o GitLab.'
           : 'Repositórios privados não funcionam aqui: oriente o usuário a rodar localmente com "npx structcraft mcp-config <pasta>".',
       ].join(' '),
     },
@@ -186,7 +189,7 @@ export function createRemoteMcpServer({
         const url =
           analysis.scope && viewLink
             ? viewLink(storeKeyOf(analysis))
-            : `${publicUrl.replace(/\/$/, '')}/r/${ref.owner}/${ref.repo}${ref.ref ? `?ref=${encodeURIComponent(ref.ref)}` : ''}`;
+            : `${publicUrl.replace(/\/$/, '')}${viewPath(ref)}`;
         const payload = { repo: repoSlug(ref), commit: analysis.sha, url };
         return {
           content: [{ type: 'text' as const, text: stableStringify(payload) }],
@@ -209,11 +212,29 @@ export function createRemoteMcpServer({
         annotations: REMOTE_ANNOTATIONS,
       },
       () => {
+        const sites = Object.fromEntries(
+          Object.entries(account.logins).map(([site, login]) => [site, { login, conectado: true }]),
+        );
+        const contaUrl = `${publicUrl.replace(/\/$/, '')}/conta`;
         const payload = {
-          github: { login: account.login, conectado: true },
+          ...sites,
           ...(account.installUrl ? { instalarApp: account.installUrl } : {}),
-          mensagem:
-            'O StructCraft lê só os repositórios em que o app dele está instalado no GitHub. Para analisar outro, instale o app nele.',
+          ...(account.connectable.length > 0
+            ? { conectarMais: { sites: account.connectable, url: contaUrl } }
+            : {}),
+          mensagem: [
+            account.logins.github
+              ? 'No GitHub, o StructCraft lê só os repositórios em que o app dele está instalado; para analisar outro, instale o app nele.'
+              : '',
+            account.logins.gitlab
+              ? 'No GitLab, o StructCraft lê os projetos que a conta conectada acessa.'
+              : '',
+            account.connectable.length > 0
+              ? `Para conectar ${account.connectable.map((p) => (p === 'gitlab' ? 'o GitLab' : 'o GitHub')).join(' e ')}, abra ${contaUrl}.`
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
         };
         return {
           content: [{ type: 'text' as const, text: stableStringify(payload) }],
@@ -229,7 +250,7 @@ export function createRemoteMcpServer({
       {
         title: 'list-repos',
         description:
-          'Repositórios do GitHub, públicos e privados, que o usuário deu ao app do StructCraft e pode analisar aqui',
+          'Repositórios do GitHub e do GitLab, públicos e privados, que o usuário alcança pelo StructCraft e pode analisar aqui',
         inputSchema: z.object({
           filter: z
             .string()
@@ -262,17 +283,18 @@ export function createRemoteMcpServer({
           }));
           const truncated = list.truncated || matching.length > repos.length;
           const payload = {
-            github: account.login,
+            ...account.logins,
             total: repos.length,
             repositorios: repos,
             ...(truncated ? { incompleta: true } : {}),
+            ...(list.problems ? { avisos: list.problems.map((p) => redactUrl(p.message)) } : {}),
             ...(account.installUrl ? { instalarApp: account.installUrl } : {}),
             mensagem:
               repos.length === 0
                 ? filter
-                  ? 'Nenhum repositório com esse nome. Para incluir outro, instale o app do StructCraft nele.'
-                  : 'Nenhum repositório disponível. Para analisar um repositório, instale o app do StructCraft nele.'
-                : 'Use o campo "repo" em qualquer tool do StructCraft. Para incluir outro repositório, instale o app do StructCraft nele.',
+                  ? 'Nenhum repositório com esse nome. Para incluir outro do GitHub, instale o app do StructCraft nele.'
+                  : 'Nenhum repositório disponível. Para analisar um repositório do GitHub, instale o app do StructCraft nele.'
+                : 'Use o campo "repo" em qualquer tool do StructCraft. Para incluir outro repositório do GitHub, instale o app do StructCraft nele.',
           };
           return {
             content: [{ type: 'text' as const, text: stableStringify(payload) }],

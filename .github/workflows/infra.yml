@@ -86,3 +86,4 @@ jobs:
           -c budgetEmail="${{ vars.AWS_BUDGET_EMAIL }}"
           -c githubClientId="${{ vars.STRUCTCRAFT_GITHUB_CLIENT_ID }}"
           -c githubAppSlug="${{ vars.STRUCTCRAFT_GITHUB_APP_SLUG }}"
+          -c gitlabClientId="${{ vars.STRUCTCRAFT_GITLAB_CLIENT_ID }}"

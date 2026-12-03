@@ -5,22 +5,23 @@ import { OAuthClientMetadataSchema } from '@modelcontextprotocol/sdk/shared/auth
 import {
   RemoteError,
   ACCOUNT_SCOPE_PREFIX,
+  GITLAB_HOST,
   type RepoAccess,
   type RepoRef,
 } from '../../core/remote/github.js';
 import { isClientIdUrl, type DocumentFetcher } from './cimd.js';
 import { randomToken, s256, safeEqual, sha256, sign, type Sealer } from './crypto.js';
-import type { GitHubOAuth, GitHubTokens, RepoList } from './github.js';
+import type { GitOAuth, GitUser, OAuthTokens, RepoList } from './github.js';
 import { getJson, putJson, takeJson, type KeyValueStore } from './kv.js';
 import { consentPage, errorPage, PAGE_HEADERS } from './pages.js';
 
 /**
  * Servidor de autorização OAuth 2.1 do StructCraft para clientes MCP (Claude, ChatGPT, Claude
  * Code). O StructCraft emite os próprios tokens, com público `<emissor>/mcp`; por trás, guarda
- * cifrado o token do GitHub de cada conta, que nunca sai do servidor.
+ * cifrado o token do GitHub e do GitLab de cada conta, que nunca sai do servidor.
  *
  * Fluxo: /authorize valida cliente, redirect, PKCE e resource → página de consentimento →
- * GitHub → /auth/callback/github → código de uso único para o cliente → /token.
+ * GitHub ou GitLab → /auth/callback/<site> → código de uso único para o cliente → /token.
  */
 
 export const SCOPE = 'structcraft:read';
@@ -32,8 +33,19 @@ const DCR_TTL_MS = 180 * 24 * 60 * 60_000;
 const VIEW_TTL_MS = 15 * 60_000;
 /** Sessão da página da conta no navegador. */
 const SESSION_TTL_MS = 12 * 60 * 60_000;
-/** Renova o token do GitHub um pouco antes de vencer. */
-const GITHUB_REFRESH_MARGIN_MS = 5 * 60_000;
+/** Renova o token do GitHub ou do GitLab um pouco antes de vencer. */
+const PROVIDER_REFRESH_MARGIN_MS = 5 * 60_000;
+
+/** Sites de código em que a pessoa pode entrar. */
+export type Provider = 'github' | 'gitlab';
+
+const PROVIDER_NAMES: Record<Provider, string> = { github: 'GitHub', gitlab: 'GitLab' };
+
+/** Chave que liga o usuário de um site a uma conta do StructCraft. */
+const userKey = (provider: Provider, id: number) =>
+  `${provider === 'github' ? 'ghuser' : 'gluser'}#${String(id)}`;
+
+const providerOf = (ref: Pick<RepoRef, 'host'>): Provider => (ref.host === GITLAB_HOST ? 'gitlab' : 'github');
 const CIMD_CACHE_MS = 60 * 60_000;
 
 export interface AuthServerOptions {
@@ -43,7 +55,9 @@ export interface AuthServerOptions {
   sealer: Sealer;
   /** Chave para assinar links da interface. */
   signingKey: Buffer;
-  github: GitHubOAuth;
+  github: GitOAuth;
+  /** Login com GitLab (gitlab.com). Sem ele, só GitHub. */
+  gitlab?: GitOAuth;
   fetchClientDocument: DocumentFetcher;
   now?: () => number;
 }
@@ -56,9 +70,12 @@ export interface ClientRecord {
   client_id_issued_at?: number;
 }
 
-/** Login pela página da conta (sem cliente MCP): só o PKCE do GitHub. */
+/** Login pela página da conta (sem cliente MCP): o PKCE do site e, se já havia sessão, a conta dela. */
 interface BrowserLogin {
   verifier: string;
+  provider?: Provider;
+  /** Conta da sessão que pediu: o site novo é ligado a ela. */
+  linkTo?: string;
 }
 
 interface BrowserSession {
@@ -74,7 +91,7 @@ interface PendingAuthorization {
   codeChallenge: string;
   state?: string;
   scopes: string[];
-  github?: { state: string; verifier: string };
+  login?: { provider: Provider; state: string; verifier: string };
 }
 
 interface CodeRecord {
@@ -93,7 +110,7 @@ interface IssuedToken {
   expiresAt: number;
 }
 
-interface GitHubLink {
+interface ProviderLink {
   userId: number;
   login: string;
   access: string;
@@ -105,19 +122,30 @@ interface GitHubLink {
 export interface Account {
   id: string;
   createdAt: number;
-  github?: GitHubLink;
+  github?: ProviderLink;
+  gitlab?: ProviderLink;
 }
 
 /** Quem está chamando o MCP, já autenticado. */
 export interface AccountContext {
   accountId: string;
+  /** Nome de usuário principal (GitHub, se ligado; senão GitLab). */
   login: string;
+  /** Nome de usuário em cada site ligado à conta. */
+  logins: Partial<Record<Provider, string>>;
+  /** Sites que este servidor aceita e que a conta ainda não ligou. */
+  connectable: Provider[];
   /** Acesso aos repositórios da pessoa, para o `RemoteAnalyzer`. */
   access: RepoAccess;
-  /** Repositórios que a pessoa alcança pelo app do StructCraft. */
-  listRepos(limit: number): Promise<RepoList>;
+  /** Repositórios que a pessoa alcança pelo StructCraft, nos sites ligados. */
+  listRepos(limit: number): Promise<AccountRepoList>;
   /** Link para instalar o app do StructCraft no GitHub em mais repositórios. */
   installUrl?: string;
+}
+
+/** Lista de repositórios da conta; um site que falhou não derruba a lista dos outros. */
+export interface AccountRepoList extends RepoList {
+  problems?: { provider: Provider; message: string }[];
 }
 
 export interface AuthServer {
@@ -134,6 +162,8 @@ export interface AuthServer {
   /** Chave do resultado de um link de interface, se a assinatura e o prazo valerem. */
   openViewLink(token: string): string | undefined;
   readonly mcpUrl: string;
+  /** Sites em que dá para entrar neste servidor. */
+  readonly providers: readonly Provider[];
 }
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -175,9 +205,20 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
   const issuer = options.issuer.replace(/\/$/, '');
   const mcpUrl = `${issuer}/mcp`;
   const prmUrl = `${issuer}/.well-known/oauth-protected-resource`;
-  const callbackUrl = `${issuer}/auth/callback/github`;
+  const callbackUrl = (provider: Provider) => `${issuer}/auth/callback/${provider}`;
   const now = options.now ?? Date.now;
-  const { kv, sealer, github } = options;
+  const { kv, sealer } = options;
+  const clients: Partial<Record<Provider, GitOAuth>> = {
+    github: options.github,
+    ...(options.gitlab ? { gitlab: options.gitlab } : {}),
+  };
+  const providers = (Object.keys(clients) as Provider[]).sort();
+  const oauth = (provider: Provider): GitOAuth => {
+    const client = clients[provider];
+    if (!client)
+      throw new RemoteError(`O login com ${PROVIDER_NAMES[provider]} não está ligado neste servidor.`, 501);
+    return client;
+  };
   const cimdCache = new Map<string, { at: number; client: ClientRecord }>();
   const limiter = new Limiter(now);
 
@@ -300,6 +341,7 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         clientName: pending.clientName,
         redirectHost: new URL(redirectUri).host,
         continueUrl: `${issuer}/auth/github/start?p=${pending.id}`,
+        ...(clients.gitlab ? { gitlabUrl: `${issuer}/auth/gitlab/start?p=${pending.id}` } : {}),
         denyUrl: `${issuer}/auth/deny?p=${pending.id}`,
       }),
     );
@@ -312,36 +354,62 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
   const cookie = (name: string, value: string, maxAgeS: number) =>
     `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${String(maxAgeS)}${secureCookie ? '; Secure' : ''}`;
 
-  /** Entrar pela página da conta: vai direto ao GitHub, sem cliente MCP no meio. */
-  async function startBrowserLogin(res: ServerResponse): Promise<Sent> {
+  /**
+   * Entrar pela página da conta: vai direto ao site, sem cliente MCP no meio. Com sessão aberta,
+   * o site escolhido é ligado à conta da sessão (ex.: quem entrou com GitHub conecta o GitLab).
+   */
+  async function startBrowserLogin(
+    req: IncomingMessage,
+    res: ServerResponse,
+    provider: Provider,
+  ): Promise<Sent> {
+    const client = clients[provider];
+    if (!client) return html(res, 404, errorPage(`O login com ${PROVIDER_NAMES[provider]} não está ligado.`));
     const state = randomToken(24);
     const verifier = randomToken(48);
-    await putJson(kv, `browserlogin#${state}`, { verifier } satisfies BrowserLogin, now() + PENDING_TTL_MS);
+    const current = await sessionRecord(req);
+    const login: BrowserLogin = { verifier, provider, ...(current ? { linkTo: current.accountId } : {}) };
+    await putJson(kv, `browserlogin#${state}`, login, now() + PENDING_TTL_MS);
     res.setHeader('set-cookie', cookie(cookieName, state, 900));
     return redirect(
       res,
-      options.github.authorizeUrl({ state, codeChallenge: s256(verifier), redirectUri: callbackUrl }),
+      client.authorizeUrl({ state, codeChallenge: s256(verifier), redirectUri: callbackUrl(provider) }),
     );
+  }
+
+  async function sessionRecord(req: IncomingMessage): Promise<BrowserSession | undefined> {
+    const value = readCookie(req, sessionCookie);
+    if (!value || !/^[A-Za-z0-9_-]{20,200}$/.test(value)) return undefined;
+    const record = await getJson<BrowserSession>(kv, `session#${sha256(value)}`);
+    return record && record.expiresAt > now() ? record : undefined;
   }
 
   async function browserCallback(
     res: ServerResponse,
     params: URLSearchParams,
+    provider: Provider,
     login: BrowserLogin,
   ): Promise<Sent> {
     const code = params.get('code');
     if (!code) return redirect(res, `${issuer}/conta`);
+    const name = PROVIDER_NAMES[provider];
     let accountId: string;
     try {
-      const tokens = await github.exchangeCode(code, login.verifier, callbackUrl);
-      const user = await github.user(tokens.accessToken);
-      accountId = await linkAccount(user, tokens);
+      const client = oauth(provider);
+      const tokens = await client.exchangeCode(code, login.verifier, callbackUrl(provider));
+      const user = await client.user(tokens.accessToken);
+      accountId = await linkAccount(provider, user, tokens, login.linkTo);
     } catch {
-      return html(res, 502, errorPage('Falha ao falar com o GitHub. Tente entrar de novo.'));
+      return html(res, 502, errorPage(`Falha ao falar com o ${name}. Tente entrar de novo.`));
     }
     const value = randomToken();
     const expiresAt = now() + SESSION_TTL_MS;
-    await putJson(kv, `session#${sha256(value)}`, { accountId, expiresAt } satisfies BrowserSession, expiresAt);
+    await putJson(
+      kv,
+      `session#${sha256(value)}`,
+      { accountId, expiresAt } satisfies BrowserSession,
+      expiresAt,
+    );
     res.setHeader('set-cookie', [
       cookie(cookieName, '', 0),
       cookie(sessionCookie, value, SESSION_TTL_MS / 1000),
@@ -363,56 +431,116 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
   }
 
   /**
-   * A ligação usuário do GitHub → conta é gravada primeiro e só se não existe: dois logins
-   * simultâneos da mesma pessoa (em instâncias diferentes) caem na mesma conta.
+   * A ligação usuário do site → conta é gravada primeiro e só se não existe: dois logins
+   * simultâneos da mesma pessoa (em instâncias diferentes) caem na mesma conta. Quem já tem
+   * sessão (`linkTo`) liga o site à conta dela, a menos que esse usuário já seja de outra conta.
    */
-  async function linkAccount(user: { id: number; login: string }, tokens: GitHubTokens): Promise<string> {
-    const candidate = `a_${randomToken(16)}`;
-    const existing = await kv.putIfAbsent(`ghuser#${String(user.id)}`, candidate);
+  async function linkAccount(
+    provider: Provider,
+    user: GitUser,
+    tokens: OAuthTokens,
+    linkTo?: string,
+  ): Promise<string> {
+    const candidate = linkTo ?? `a_${randomToken(16)}`;
+    const existing = await kv.putIfAbsent(userKey(provider, user.id), candidate);
     const accountId = existing ?? candidate;
-    const account: Account = (existing ? await getJson<Account>(kv, `account#${existing}`) : undefined) ?? {
+    const account: Account = (await getJson<Account>(kv, `account#${accountId}`)) ?? {
       id: accountId,
       createdAt: now(),
     };
-    account.github = await sealLink(accountId, user, tokens);
+    const previous = account[provider];
+    // outra pessoa do mesmo site estava ligada a esta conta: a ligação antiga deixa de valer
+    if (previous && previous.userId !== user.id) {
+      const oldKey = userKey(provider, previous.userId);
+      if ((await kv.get(oldKey)) === accountId) await kv.delete(oldKey);
+    }
+    account[provider] = await sealLink(provider, accountId, user, tokens);
     await putJson(kv, `account#${accountId}`, account);
     return accountId;
   }
 
-  function contextFor(account: Account & { github: GitHubLink }): AccountContext {
+  function linkedProviders(account: Account): Provider[] {
+    return providers.filter((p) => account[p] !== undefined);
+  }
+
+  function contextFor(account: Account): AccountContext {
     const accountId = account.id;
+    const linked = linkedProviders(account);
+    const tokenFor = (ref: RepoRef) => providerToken(accountId, providerOf(ref));
     const access: RepoAccess = {
       scope: `${ACCOUNT_SCOPE_PREFIX}${accountId}`,
-      token: () => githubToken(accountId),
-      canRead: async (ref: RepoRef) => github.canRead(await githubToken(accountId), ref.owner, ref.repo),
+      token: tokenFor,
+      canRead: async (ref: RepoRef) =>
+        oauth(providerOf(ref)).canRead(await tokenFor(ref), ref.owner, ref.repo),
     };
+    const logins: Partial<Record<Provider, string>> = {};
+    for (const p of linked) logins[p] = account[p]?.login ?? '';
     return {
       accountId,
-      login: account.github.login,
+      login: account.github?.login ?? account.gitlab?.login ?? '',
+      logins,
+      connectable: providers.filter((p) => !linked.includes(p)),
       access,
-      listRepos: async (limit: number) => github.repos(await githubToken(accountId), limit),
-      ...(github.installUrl ? { installUrl: github.installUrl } : {}),
+      listRepos: (limit: number) => listRepos(accountId, linked, limit),
+      ...(account.github && options.github.installUrl ? { installUrl: options.github.installUrl } : {}),
     };
   }
 
-  async function startGitHub(res: ServerResponse, pendingId: string): Promise<Sent> {
-    const pending = await getJson<PendingAuthorization>(kv, `pending#${pendingId}`);
-    if (!pending)
-      return html(res, 400, errorPage('O pedido de conexão expirou. Comece de novo pelo aplicativo.'));
-    const github = { state: randomToken(24), verifier: randomToken(48) };
-    await putJson(kv, `pending#${pending.id}`, { ...pending, github }, now() + PENDING_TTL_MS);
-    await kv.put(`ghstate#${github.state}`, pending.id, now() + PENDING_TTL_MS);
-    // amarra a volta do GitHub ao navegador que começou o login
-    res.setHeader(
-      'set-cookie',
-      `${cookieName}=${github.state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=900${secureCookie ? '; Secure' : ''}`,
+  /** Junta as listas dos sites ligados; se um falhar, os outros ainda aparecem. */
+  async function listRepos(accountId: string, linked: Provider[], limit: number): Promise<AccountRepoList> {
+    const results = await Promise.allSettled(
+      linked.map(async (p) => oauth(p).repos(await providerToken(accountId, p), limit)),
     );
+    const repos: RepoList['repos'] = [];
+    const problems: { provider: Provider; message: string }[] = [];
+    let truncated = false;
+    for (const [i, result] of results.entries()) {
+      const provider = linked[i] as Provider;
+      if (result.status === 'fulfilled') {
+        repos.push(...result.value.repos);
+        truncated ||= result.value.truncated;
+      } else {
+        const error: unknown = result.reason;
+        problems.push({
+          provider,
+          message:
+            error instanceof RemoteError
+              ? error.message
+              : `O ${PROVIDER_NAMES[provider]} não respondeu; tente de novo em instantes.`,
+        });
+      }
+    }
+    if (problems.length > 0 && problems.length === linked.length) {
+      const first = results.find((r) => r.status === 'rejected');
+      throw first?.reason instanceof Error
+        ? first.reason
+        : new RemoteError('Falha ao listar repositórios.', 502);
+    }
+    repos.sort((a, b) => (a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0));
+    const cut = repos.slice(0, limit);
+    return {
+      repos: cut,
+      truncated: truncated || repos.length > cut.length,
+      ...(problems.length > 0 ? { problems } : {}),
+    };
+  }
+
+  async function startProvider(res: ServerResponse, provider: Provider, pendingId: string): Promise<Sent> {
+    const client = clients[provider];
+    const pending = await getJson<PendingAuthorization>(kv, `pending#${pendingId}`);
+    if (!pending || !client)
+      return html(res, 400, errorPage('O pedido de conexão expirou. Comece de novo pelo aplicativo.'));
+    const login = { provider, state: randomToken(24), verifier: randomToken(48) };
+    await putJson(kv, `pending#${pending.id}`, { ...pending, login }, now() + PENDING_TTL_MS);
+    await kv.put(`oauthstate#${login.state}`, pending.id, now() + PENDING_TTL_MS);
+    // amarra a volta do site ao navegador que começou o login
+    res.setHeader('set-cookie', cookie(cookieName, login.state, 900));
     return redirect(
       res,
-      options.github.authorizeUrl({
-        state: github.state,
-        codeChallenge: s256(github.verifier),
-        redirectUri: callbackUrl,
+      client.authorizeUrl({
+        state: login.state,
+        codeChallenge: s256(login.verifier),
+        redirectUri: callbackUrl(provider),
       }),
     );
   }
@@ -426,39 +554,43 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
     );
   }
 
-  async function githubCallback(
+  async function providerCallback(
     req: IncomingMessage,
     res: ServerResponse,
+    provider: Provider,
     params: URLSearchParams,
   ): Promise<Sent> {
-    const ghState = params.get('state') ?? '';
-    res.setHeader(
-      'set-cookie',
-      `${cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie ? '; Secure' : ''}`,
-    );
-    if (!ghState || !safeEqual(readCookie(req, cookieName) ?? '', ghState))
+    const state = params.get('state') ?? '';
+    res.setHeader('set-cookie', cookie(cookieName, '', 0));
+    if (!state || !safeEqual(readCookie(req, cookieName) ?? '', state))
       return html(res, 400, errorPage('Comece a conexão de novo pelo aplicativo, no mesmo navegador.'));
-    const browserLogin = await takeJson<BrowserLogin>(kv, `browserlogin#${ghState}`);
-    if (browserLogin) return browserCallback(res, params, browserLogin);
-    const pendingId = await kv.take(`ghstate#${ghState}`);
+    const browserLogin = await takeJson<BrowserLogin>(kv, `browserlogin#${state}`);
+    if (browserLogin) {
+      if ((browserLogin.provider ?? 'github') !== provider)
+        return html(res, 400, errorPage('Comece a conexão de novo pela página da conta.'));
+      return browserCallback(res, params, provider, browserLogin);
+    }
+    const pendingId = await kv.take(`oauthstate#${state}`);
     const pending = pendingId ? await takeJson<PendingAuthorization>(kv, `pending#${pendingId}`) : undefined;
-    if (!pending?.github || !safeEqual(pending.github.state, ghState))
+    if (!pending?.login || pending.login.provider !== provider || !safeEqual(pending.login.state, state))
       return html(res, 400, errorPage('O pedido de conexão expirou. Comece de novo pelo aplicativo.'));
     const back = (extra: Record<string, string | undefined>) =>
       redirect(res, withParams(pending.redirectUri, { ...extra, state: pending.state, iss: issuer }));
 
+    const name = PROVIDER_NAMES[provider];
     const code = params.get('code');
-    if (!code) return back({ error: 'access_denied', error_description: 'O GitHub não autorizou.' });
-    let tokens: GitHubTokens;
-    let user: { id: number; login: string };
+    if (!code) return back({ error: 'access_denied', error_description: `O ${name} não autorizou.` });
+    let tokens: OAuthTokens;
+    let user: GitUser;
     try {
-      tokens = await github.exchangeCode(code, pending.github.verifier, callbackUrl);
-      user = await github.user(tokens.accessToken);
+      const client = oauth(provider);
+      tokens = await client.exchangeCode(code, pending.login.verifier, callbackUrl(provider));
+      user = await client.user(tokens.accessToken);
     } catch {
-      return back({ error: 'server_error', error_description: 'Falha ao falar com o GitHub.' });
+      return back({ error: 'server_error', error_description: `Falha ao falar com o ${name}.` });
     }
 
-    const accountId = await linkAccount(user, tokens);
+    const accountId = await linkAccount(provider, user, tokens);
 
     const authCode = randomToken();
     await putJson(
@@ -477,17 +609,18 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
   }
 
   async function sealLink(
+    provider: Provider,
     accountId: string,
-    user: { id: number; login: string },
-    tokens: GitHubTokens,
-  ): Promise<GitHubLink> {
+    user: GitUser,
+    tokens: OAuthTokens,
+  ): Promise<ProviderLink> {
     return {
       userId: user.id,
       login: user.login,
-      access: await sealer.seal(tokens.accessToken, `github-access:${accountId}`),
+      access: await sealer.seal(tokens.accessToken, `${provider}-access:${accountId}`),
       ...(tokens.accessExpiresAt !== undefined ? { accessExpiresAt: tokens.accessExpiresAt } : {}),
       ...(tokens.refreshToken
-        ? { refresh: await sealer.seal(tokens.refreshToken, `github-refresh:${accountId}`) }
+        ? { refresh: await sealer.seal(tokens.refreshToken, `${provider}-refresh:${accountId}`) }
         : {}),
       ...(tokens.refreshExpiresAt !== undefined ? { refreshExpiresAt: tokens.refreshExpiresAt } : {}),
     };
@@ -590,36 +723,50 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
     });
   }
 
-  // ---- token do GitHub da conta ----
+  // ---- token da conta em cada site ----
 
-  async function githubToken(accountId: string): Promise<string> {
+  async function providerToken(accountId: string, provider: Provider): Promise<string> {
+    const name = PROVIDER_NAMES[provider];
+    const client = oauth(provider);
     const account = await getJson<Account>(kv, `account#${accountId}`);
-    const link = account?.github;
+    const link = account?.[provider];
     if (!account || !link)
-      throw new RemoteError('Conecte o GitHub para analisar repositórios privados.', 401);
+      throw new RemoteError(
+        `Conecte o ${name} na sua conta do StructCraft (${issuer}/conta) para analisar repositórios de lá.`,
+        401,
+      );
     const fresh =
-      link.accessExpiresAt === undefined || link.accessExpiresAt - GITHUB_REFRESH_MARGIN_MS > now();
-    if (fresh) return sealer.open(link.access, `github-access:${accountId}`);
+      link.accessExpiresAt === undefined || link.accessExpiresAt - PROVIDER_REFRESH_MARGIN_MS > now();
+    if (fresh) return sealer.open(link.access, `${provider}-access:${accountId}`);
     if (!link.refresh || (link.refreshExpiresAt !== undefined && link.refreshExpiresAt <= now()))
-      throw new RemoteError('A conexão com o GitHub venceu. Conecte de novo.', 401);
-    let refreshed: GitHubTokens;
+      throw new RemoteError(`A conexão com o ${name} venceu. Conecte de novo.`, 401);
+    let refreshed: OAuthTokens;
     try {
-      refreshed = await github.refresh(await sealer.open(link.refresh, `github-refresh:${accountId}`));
+      refreshed = await client.refresh(await sealer.open(link.refresh, `${provider}-refresh:${accountId}`));
     } catch (error) {
-      // O refresh token do GitHub é de uso único: se outra instância renovou no mesmo instante,
-      // a conta já tem o token novo.
-      const latest = (await getJson<Account>(kv, `account#${accountId}`))?.github;
-      if (latest?.accessExpiresAt !== undefined && latest.accessExpiresAt - GITHUB_REFRESH_MARGIN_MS > now())
-        return sealer.open(latest.access, `github-access:${accountId}`);
+      // O refresh token é de uso único (GitHub e GitLab): se outra instância renovou no mesmo
+      // instante, a conta já tem o token novo.
+      const latest = (await getJson<Account>(kv, `account#${accountId}`))?.[provider];
+      if (
+        latest?.accessExpiresAt !== undefined &&
+        latest.accessExpiresAt - PROVIDER_REFRESH_MARGIN_MS > now()
+      )
+        return sealer.open(latest.access, `${provider}-access:${accountId}`);
       throw error;
     }
-    account.github = await sealLink(accountId, { id: link.userId, login: link.login }, refreshed);
+    account[provider] = await sealLink(
+      provider,
+      accountId,
+      { id: link.userId, login: link.login },
+      refreshed,
+    );
     await putJson(kv, `account#${accountId}`, account);
     return refreshed.accessToken;
   }
 
   return {
     mcpUrl,
+    providers,
 
     async handle(req, res) {
       const url = new URL(req.url ?? '/', 'http://local');
@@ -644,8 +791,10 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         '/register',
         '/revoke',
         '/auth/github/start',
+        '/auth/gitlab/start',
         '/auth/deny',
         '/auth/callback/github',
+        '/auth/callback/gitlab',
         '/conta/entrar',
         '/conta/sair',
       ];
@@ -677,20 +826,25 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         else json(res, 405, { error: 'invalid_request' });
         return true;
       }
-      if (method === 'GET' && path === '/auth/github/start') {
-        await startGitHub(res, url.searchParams.get('p') ?? '');
+      const start = /^\/auth\/(github|gitlab)\/start$/.exec(path);
+      if (method === 'GET' && start?.[1]) {
+        await startProvider(res, start[1] as Provider, url.searchParams.get('p') ?? '');
         return true;
       }
       if (method === 'GET' && path === '/auth/deny') {
         await deny(res, url.searchParams.get('p') ?? '');
         return true;
       }
-      if (method === 'GET' && path === '/auth/callback/github') {
-        await githubCallback(req, res, url.searchParams);
+      const back = /^\/auth\/callback\/(github|gitlab)$/.exec(path);
+      if (method === 'GET' && back?.[1]) {
+        await providerCallback(req, res, back[1] as Provider, url.searchParams);
         return true;
       }
       if (method === 'GET' && path === '/conta/entrar') {
-        await startBrowserLogin(res);
+        const choice = url.searchParams.get('com') ?? 'github';
+        if (choice !== 'github' && choice !== 'gitlab')
+          return html(res, 404, errorPage('Site desconhecido.'));
+        await startBrowserLogin(req, res, choice);
         return true;
       }
       if (method === 'POST' && path === '/conta/sair') {
@@ -719,18 +873,16 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
       const record = await getJson<IssuedToken>(kv, `token#${sha256(match[1])}`);
       if (!record || record.kind !== 'access' || record.expiresAt <= now()) return undefined;
       const account = await getJson<Account>(kv, `account#${record.accountId}`);
-      if (!account?.github) return undefined;
-      return contextFor({ ...account, github: account.github });
+      if (!account || linkedProviders(account).length === 0) return undefined;
+      return contextFor(account);
     },
 
     async session(req) {
-      const value = readCookie(req, sessionCookie);
-      if (!value || !/^[A-Za-z0-9_-]{20,200}$/.test(value)) return undefined;
-      const record = await getJson<BrowserSession>(kv, `session#${sha256(value)}`);
-      if (!record || record.expiresAt <= now()) return undefined;
+      const record = await sessionRecord(req);
+      if (!record) return undefined;
       const account = await getJson<Account>(kv, `account#${record.accountId}`);
-      if (!account?.github) return undefined;
-      return contextFor({ ...account, github: account.github });
+      if (!account || linkedProviders(account).length === 0) return undefined;
+      return contextFor(account);
     },
 
     challenge(req, res) {
@@ -747,7 +899,10 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
       res.end(
         JSON.stringify({
           jsonrpc: '2.0',
-          error: { code: -32001, message: 'Entre com o GitHub para usar o StructCraft.' },
+          error: {
+            code: -32001,
+            message: `Entre com o ${providers.map((p) => PROVIDER_NAMES[p]).join(' ou o ')} para usar o StructCraft.`,
+          },
           id: null,
         }),
       );

@@ -12,7 +12,8 @@ export interface GitHubAppConfig {
   appSlug?: string;
 }
 
-export interface GitHubTokens {
+/** Tokens de um site de código (GitHub ou GitLab). */
+export interface OAuthTokens {
   accessToken: string;
   /** Epoch ms; ausente quando o app não usa tokens que expiram. */
   accessExpiresAt?: number;
@@ -20,14 +21,19 @@ export interface GitHubTokens {
   refreshExpiresAt?: number;
 }
 
-export interface GitHubUser {
+export type GitHubTokens = OAuthTokens;
+
+/** Conta da pessoa no site: id numérico estável e nome de usuário. */
+export interface GitUser {
   id: number;
   login: string;
 }
 
-/** Um repositório que a pessoa alcança pelo app do StructCraft. */
+export type GitHubUser = GitUser;
+
+/** Um repositório que a pessoa alcança pelo StructCraft. */
 export interface RepoListing {
-  /** "dono/repo". */
+  /** "dono/repo" no GitHub; "gitlab.com/grupo/projeto" no GitLab (o que `parseRepo` aceita). */
   repo: string;
   private: boolean;
   defaultBranch: string;
@@ -42,18 +48,21 @@ export interface RepoList {
 /** Teto de repositórios lidos numa listagem (10 páginas de 100). */
 export const MAX_REPO_LIST = 1000;
 
-export interface GitHubOAuth {
+/** Login e leitura de repositórios num site de código (GitHub ou GitLab), com OAuth e PKCE. */
+export interface GitOAuth {
   authorizeUrl(params: { state: string; codeChallenge: string; redirectUri: string }): string;
-  exchangeCode(code: string, verifier: string, redirectUri: string): Promise<GitHubTokens>;
-  refresh(refreshToken: string): Promise<GitHubTokens>;
-  user(accessToken: string): Promise<GitHubUser>;
-  /** A pessoa (com o app) consegue ler esse repositório? */
+  exchangeCode(code: string, verifier: string, redirectUri: string): Promise<OAuthTokens>;
+  refresh(refreshToken: string): Promise<OAuthTokens>;
+  user(accessToken: string): Promise<GitUser>;
+  /** A pessoa consegue ler esse repositório? */
   canRead(accessToken: string, owner: string, repo: string): Promise<boolean>;
-  /** Repositórios em que o app está instalado e que a pessoa lê, em ordem alfabética. */
+  /** Repositórios que a pessoa lê pelo StructCraft, em ordem alfabética. */
   repos(accessToken: string, limit: number): Promise<RepoList>;
-  /** Link para instalar o app em mais repositórios, se o nome curto do app for conhecido. */
+  /** Link para dar acesso a mais repositórios (GitHub: instalar o app), se houver. */
   installUrl?: string;
 }
+
+export type GitHubOAuth = GitOAuth;
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 

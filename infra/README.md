@@ -70,13 +70,20 @@ Sem estes passos o serviço segue anônimo, só com repositórios públicos.
    domínio próprio.
 4. Run workflow de novo.
 
+Para entrar também com o GitLab (gitlab.com), crie um aplicativo OAuth em
+User Settings → Applications, confidencial, com o callback
+`https://structcraft.dev/auth/callback/gitlab` e os escopos `read_user`, `read_api` e
+`read_repository`. Guarde o secret em `/structcraft/gitlab-client-secret` (SecureString) e
+defina a variável `STRUCTCRAFT_GITLAB_CLIENT_ID` com o Application ID. O GitLab só liga junto
+com o login do GitHub.
+
 As contas ficam na tabela `AccountsTable` (saída da stack), cifrada com a chave do serviço,
 retida se a stack for apagada e com recuperação para um ponto no tempo. Nela só há hashes dos
 tokens emitidos e o token do GitHub cifrado; nenhum segredo vai para a configuração da Lambda.
 Se um parâmetro faltar, a Lambda sobe sem login e registra o motivo no log. Trocar a
 `auth-key` desconecta todo mundo.
 
-Para um repositório privado, a Lambda web cifra o token do GitHub com a chave do serviço,
+Para um repositório privado, a Lambda web cifra o token do GitHub ou do GitLab com a chave do serviço,
 amarrado à conta e ao repositório do pedido, e só então chama a Lambda de análise. Ela abre o
 token, clona e grava o resultado em `accounts/<conta>/` no bucket (falhas em
 `errors/accounts/<conta>/`), separado dos resultados públicos. O token aberto nunca vai para o

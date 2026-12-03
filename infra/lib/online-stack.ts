@@ -30,6 +30,11 @@ export interface OnlineStackProps extends StackProps {
   githubClientId?: string;
   /** Nome curto do GitHub App, para o link de instalação. */
   githubAppSlug?: string;
+  /**
+   * Application ID do aplicativo OAuth no gitlab.com. Com ele (e o login com GitHub ligado), o
+   * login com GitLab também liga; o segredo fica em `<secretsPrefix>gitlab-client-secret`.
+   */
+  gitlabClientId?: string;
   /** Prefixo dos parâmetros de segredo no Parameter Store. Padrão: /structcraft/. */
   secretsPrefix?: string;
   /**
@@ -186,6 +191,7 @@ export class StructcraftOnlineStack extends Stack {
               STRUCTCRAFT_GITHUB_CLIENT_ID: props.githubClientId,
               STRUCTCRAFT_SECRETS_PREFIX: secretsPrefix,
               ...(props.githubAppSlug ? { STRUCTCRAFT_GITHUB_APP_SLUG: props.githubAppSlug } : {}),
+              ...(props.gitlabClientId ? { STRUCTCRAFT_GITLAB_CLIENT_ID: props.gitlabClientId } : {}),
             }
           : {}),
       },
@@ -198,11 +204,16 @@ export class StructcraftOnlineStack extends Stack {
     this.worker.grantInvoke(this.web);
     this.accounts.grant(this.web, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem');
     if (props.githubClientId) {
-      // Só os dois parâmetros do login; a chave aws/ssm padrão decifra pelo próprio serviço.
+      // Só os parâmetros do login; a chave aws/ssm padrão decifra pelo próprio serviço.
+      const names = [
+        'github-client-secret',
+        'auth-key',
+        ...(props.gitlabClientId ? ['gitlab-client-secret'] : []),
+      ];
       this.web.addToRolePolicy(
         new PolicyStatement({
           actions: ['ssm:GetParameters'],
-          resources: ['github-client-secret', 'auth-key'].map(
+          resources: names.map(
             (name) =>
               `arn:${this.partition}:ssm:${this.region}:${this.account}:parameter${secretsPrefix}${name}`,
           ),
