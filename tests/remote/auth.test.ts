@@ -495,6 +495,112 @@ describe('MCP com login', () => {
   });
 });
 
+/** Login pela página da conta: o navegador vai ao GitHub e volta com um cookie de sessão. */
+async function browserLogin(): Promise<string> {
+  const start = await fetch(`${base}/conta/entrar`, { redirect: 'manual' });
+  expect(start.status).toBe(302);
+  const ghUrl = new URL(start.headers.get('location') ?? '');
+  expect(ghUrl.origin).toBe('https://github.com');
+  expect(ghUrl.searchParams.get('redirect_uri')).toBe(`${base}/auth/callback/github`);
+  const loginCookie = (start.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+  const back = await fetch(
+    `${base}/auth/callback/github?code=codigo-do-github&state=${ghUrl.searchParams.get('state') ?? ''}`,
+    { redirect: 'manual', headers: { cookie: loginCookie } },
+  );
+  expect(back.status).toBe(302);
+  expect(back.headers.get('location')).toBe(`${base}/conta`);
+  const cookies = back.headers.getSetCookie();
+  // o cookie do login é apagado e o da sessão fica, só HTTP
+  expect(cookies.some((c) => c.startsWith('sc_login=;') && c.includes('Max-Age=0'))).toBe(true);
+  const session = cookies.find((c) => c.startsWith('sc_session=')) ?? '';
+  expect(session).toContain('HttpOnly');
+  expect(session).toContain('SameSite=Lax');
+  return session.split(';')[0] ?? '';
+}
+
+describe('página da conta', () => {
+  it('sem sessão mostra o botão de entrar; abrir manda para a conta', async () => {
+    const page = await fetch(`${base}/conta`);
+    expect(page.status).toBe(200);
+    expect(page.headers.get('content-security-policy')).toContain("form-action 'self'");
+    expect(page.headers.get('x-frame-options')).toBe('DENY');
+    expect(await page.text()).toContain('href="/conta/entrar"');
+    const open = await fetch(`${base}/conta/abrir?repo=acme/privado`, { redirect: 'manual' });
+    expect(open.status).toBe(302);
+    expect(open.headers.get('location')).toBe('/conta');
+    expect(await (await fetch(`${base}/`)).text()).toContain('href="/conta"');
+  });
+
+  it('entra com o GitHub, lista os repositórios, filtra e abre a análise', async () => {
+    makeRepo('conta', 'layers');
+    const cookie = await browserLogin();
+    const page = await fetch(`${base}/conta`, { headers: { cookie } });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain('<strong>pessoa</strong>');
+    expect(html).toContain('href="/conta/abrir?repo=acme%2Fapi"');
+    expect(html).toContain('pessoa/site');
+    expect(html).toContain(github.installUrl);
+
+    const filtered = await (await fetch(`${base}/conta?q=SITE`, { headers: { cookie } })).text();
+    expect(filtered).toContain('pessoa/site');
+    expect(filtered).not.toContain('acme/api');
+    const none = await (await fetch(`${base}/conta?q=%3Cnada%3E`, { headers: { cookie } })).text();
+    expect(none).toContain('&lt;nada&gt;');
+    expect(none).not.toContain('<nada>');
+
+    const open = await fetch(`${base}/conta/abrir?repo=acme/conta`, { redirect: 'manual', headers: { cookie } });
+    expect(open.status).toBe(302);
+    const link = open.headers.get('location') ?? '';
+    expect(link).toMatch(new RegExp(`^${base}/s/`));
+    expect(await (await fetch(link)).text()).toContain('structcraft-data');
+    // o resultado é da conta, não do link público
+    expect(await running.analyzer.cached({ owner: 'acme', repo: 'conta' })).toBeUndefined();
+
+    github.readable = false;
+    const denied = await fetch(`${base}/conta/abrir?repo=acme/fechado`, { headers: { cookie } });
+    github.readable = true;
+    expect(denied.status).toBeGreaterThanOrEqual(400);
+    expect(await denied.text()).toContain('Voltar para a lista');
+  });
+
+  it('sair apaga a sessão; pedido de outro site é recusado', async () => {
+    const cookie = await browserLogin();
+    const foreign = await fetch(`${base}/conta/sair`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie, origin: 'https://outro.example' },
+    });
+    expect(foreign.status).toBe(403);
+    expect(await (await fetch(`${base}/conta`, { headers: { cookie } })).text()).toContain('Seus repositórios');
+
+    const out = await fetch(`${base}/conta/sair`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie, origin: base },
+    });
+    expect(out.status).toBe(303);
+    expect(out.headers.get('location')).toBe(`${base}/conta`);
+    expect(await (await fetch(`${base}/conta`, { headers: { cookie } })).text()).toContain('Entrar com GitHub');
+    expect((await fetch(`${base}/conta/sair`)).status).toBe(405);
+  });
+
+  it('cookie de sessão inventado ou de login do MCP não vale', async () => {
+    for (const cookie of ['sc_session=inventado-mas-com-tamanho-ok', 'sc_session=<x>', 'sc_login=abc']) {
+      const html = await (await fetch(`${base}/conta`, { headers: { cookie } })).text();
+      expect(html).toContain('Entrar com GitHub');
+    }
+    // a volta do GitHub sem o cookie do login não cria sessão
+    const start = await fetch(`${base}/conta/entrar`, { redirect: 'manual' });
+    const state = new URL(start.headers.get('location') ?? '').searchParams.get('state') ?? '';
+    const back = await fetch(`${base}/auth/callback/github?code=codigo-do-github&state=${state}`, {
+      redirect: 'manual',
+    });
+    expect(back.status).toBe(400);
+    expect(back.headers.getSetCookie().some((c) => c.startsWith('sc_session='))).toBe(false);
+  });
+});
+
 describe('peças do login', () => {
   it('putIfAbsent grava só a primeira vez e respeita o prazo', async () => {
     let clock = 1_000;

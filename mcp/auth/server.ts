@@ -30,6 +30,8 @@ const CODE_TTL_MS = 10 * 60_000;
 const PENDING_TTL_MS = 15 * 60_000;
 const DCR_TTL_MS = 180 * 24 * 60 * 60_000;
 const VIEW_TTL_MS = 15 * 60_000;
+/** Sessão da página da conta no navegador. */
+const SESSION_TTL_MS = 12 * 60 * 60_000;
 /** Renova o token do GitHub um pouco antes de vencer. */
 const GITHUB_REFRESH_MARGIN_MS = 5 * 60_000;
 const CIMD_CACHE_MS = 60 * 60_000;
@@ -52,6 +54,16 @@ export interface ClientRecord {
   redirect_uris: string[];
   kind: 'cimd' | 'dcr';
   client_id_issued_at?: number;
+}
+
+/** Login pela página da conta (sem cliente MCP): só o PKCE do GitHub. */
+interface BrowserLogin {
+  verifier: string;
+}
+
+interface BrowserSession {
+  accountId: string;
+  expiresAt: number;
 }
 
 interface PendingAuthorization {
@@ -113,6 +125,8 @@ export interface AuthServer {
   handle(req: IncomingMessage, res: ServerResponse): Promise<boolean>;
   /** Valida o bearer token de uma chamada ao MCP. */
   authenticate(req: IncomingMessage): Promise<AccountContext | undefined>;
+  /** Conta da sessão do navegador (página da conta), se houver. */
+  session(req: IncomingMessage): Promise<AccountContext | undefined>;
   /** Responde 401 com o cabeçalho que leva o cliente a descobrir o login. */
   challenge(req: IncomingMessage, res: ServerResponse): void;
   /** Link pessoal e temporário para a interface de um resultado da conta. */
@@ -294,6 +308,93 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
   const secureCookie = issuer.startsWith('https://');
   const cookieName = secureCookie ? '__Host-sc_login' : 'sc_login';
 
+  const sessionCookie = secureCookie ? '__Host-sc_session' : 'sc_session';
+  const cookie = (name: string, value: string, maxAgeS: number) =>
+    `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${String(maxAgeS)}${secureCookie ? '; Secure' : ''}`;
+
+  /** Entrar pela página da conta: vai direto ao GitHub, sem cliente MCP no meio. */
+  async function startBrowserLogin(res: ServerResponse): Promise<Sent> {
+    const state = randomToken(24);
+    const verifier = randomToken(48);
+    await putJson(kv, `browserlogin#${state}`, { verifier } satisfies BrowserLogin, now() + PENDING_TTL_MS);
+    res.setHeader('set-cookie', cookie(cookieName, state, 900));
+    return redirect(
+      res,
+      options.github.authorizeUrl({ state, codeChallenge: s256(verifier), redirectUri: callbackUrl }),
+    );
+  }
+
+  async function browserCallback(
+    res: ServerResponse,
+    params: URLSearchParams,
+    login: BrowserLogin,
+  ): Promise<Sent> {
+    const code = params.get('code');
+    if (!code) return redirect(res, `${issuer}/conta`);
+    let accountId: string;
+    try {
+      const tokens = await github.exchangeCode(code, login.verifier, callbackUrl);
+      const user = await github.user(tokens.accessToken);
+      accountId = await linkAccount(user, tokens);
+    } catch {
+      return html(res, 502, errorPage('Falha ao falar com o GitHub. Tente entrar de novo.'));
+    }
+    const value = randomToken();
+    const expiresAt = now() + SESSION_TTL_MS;
+    await putJson(kv, `session#${sha256(value)}`, { accountId, expiresAt } satisfies BrowserSession, expiresAt);
+    res.setHeader('set-cookie', [
+      cookie(cookieName, '', 0),
+      cookie(sessionCookie, value, SESSION_TTL_MS / 1000),
+    ]);
+    return redirect(res, `${issuer}/conta`);
+  }
+
+  /** Sair: só por POST vindo do próprio site (o cookie é SameSite=Lax e a origem é conferida). */
+  async function logout(req: IncomingMessage, res: ServerResponse): Promise<Sent> {
+    const origin = req.headers.origin;
+    if (origin !== undefined && origin !== new URL(issuer).origin)
+      return html(res, 403, errorPage('Pedido de outro site recusado.'));
+    const value = readCookie(req, sessionCookie);
+    if (value) await kv.delete(`session#${sha256(value)}`);
+    res.setHeader('set-cookie', cookie(sessionCookie, '', 0));
+    res.writeHead(303, { location: `${issuer}/conta`, 'cache-control': 'no-store' });
+    res.end();
+    return true;
+  }
+
+  /**
+   * A ligação usuário do GitHub → conta é gravada primeiro e só se não existe: dois logins
+   * simultâneos da mesma pessoa (em instâncias diferentes) caem na mesma conta.
+   */
+  async function linkAccount(user: { id: number; login: string }, tokens: GitHubTokens): Promise<string> {
+    const candidate = `a_${randomToken(16)}`;
+    const existing = await kv.putIfAbsent(`ghuser#${String(user.id)}`, candidate);
+    const accountId = existing ?? candidate;
+    const account: Account = (existing ? await getJson<Account>(kv, `account#${existing}`) : undefined) ?? {
+      id: accountId,
+      createdAt: now(),
+    };
+    account.github = await sealLink(accountId, user, tokens);
+    await putJson(kv, `account#${accountId}`, account);
+    return accountId;
+  }
+
+  function contextFor(account: Account & { github: GitHubLink }): AccountContext {
+    const accountId = account.id;
+    const access: RepoAccess = {
+      scope: `${ACCOUNT_SCOPE_PREFIX}${accountId}`,
+      token: () => githubToken(accountId),
+      canRead: async (ref: RepoRef) => github.canRead(await githubToken(accountId), ref.owner, ref.repo),
+    };
+    return {
+      accountId,
+      login: account.github.login,
+      access,
+      listRepos: async (limit: number) => github.repos(await githubToken(accountId), limit),
+      ...(github.installUrl ? { installUrl: github.installUrl } : {}),
+    };
+  }
+
   async function startGitHub(res: ServerResponse, pendingId: string): Promise<Sent> {
     const pending = await getJson<PendingAuthorization>(kv, `pending#${pendingId}`);
     if (!pending)
@@ -337,6 +438,8 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
     );
     if (!ghState || !safeEqual(readCookie(req, cookieName) ?? '', ghState))
       return html(res, 400, errorPage('Comece a conexão de novo pelo aplicativo, no mesmo navegador.'));
+    const browserLogin = await takeJson<BrowserLogin>(kv, `browserlogin#${ghState}`);
+    if (browserLogin) return browserCallback(res, params, browserLogin);
     const pendingId = await kv.take(`ghstate#${ghState}`);
     const pending = pendingId ? await takeJson<PendingAuthorization>(kv, `pending#${pendingId}`) : undefined;
     if (!pending?.github || !safeEqual(pending.github.state, ghState))
@@ -355,17 +458,7 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
       return back({ error: 'server_error', error_description: 'Falha ao falar com o GitHub.' });
     }
 
-    // A ligação usuário do GitHub → conta é gravada primeiro e só se não existe: dois logins
-    // simultâneos da mesma pessoa (em instâncias diferentes) caem na mesma conta.
-    const candidate = `a_${randomToken(16)}`;
-    const existing = await kv.putIfAbsent(`ghuser#${String(user.id)}`, candidate);
-    const accountId = existing ?? candidate;
-    const account: Account = (existing ? await getJson<Account>(kv, `account#${existing}`) : undefined) ?? {
-      id: accountId,
-      createdAt: now(),
-    };
-    account.github = await sealLink(accountId, user, tokens);
-    await putJson(kv, `account#${accountId}`, account);
+    const accountId = await linkAccount(user, tokens);
 
     const authCode = randomToken();
     await putJson(
@@ -553,6 +646,8 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         '/auth/github/start',
         '/auth/deny',
         '/auth/callback/github',
+        '/conta/entrar',
+        '/conta/sair',
       ];
       if (!routes.includes(path)) return false;
 
@@ -594,6 +689,18 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         await githubCallback(req, res, url.searchParams);
         return true;
       }
+      if (method === 'GET' && path === '/conta/entrar') {
+        await startBrowserLogin(res);
+        return true;
+      }
+      if (method === 'POST' && path === '/conta/sair') {
+        await logout(req, res);
+        return true;
+      }
+      if (path === '/conta/entrar' || path === '/conta/sair') {
+        json(res, 405, { error: 'invalid_request' });
+        return true;
+      }
       if (method !== 'POST') {
         json(res, 405, { error: 'invalid_request', error_description: 'Use POST.' }, true);
         return true;
@@ -613,19 +720,17 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
       if (!record || record.kind !== 'access' || record.expiresAt <= now()) return undefined;
       const account = await getJson<Account>(kv, `account#${record.accountId}`);
       if (!account?.github) return undefined;
-      const accountId = account.id;
-      const access: RepoAccess = {
-        scope: `${ACCOUNT_SCOPE_PREFIX}${accountId}`,
-        token: () => githubToken(accountId),
-        canRead: async (ref: RepoRef) => github.canRead(await githubToken(accountId), ref.owner, ref.repo),
-      };
-      return {
-        accountId,
-        login: account.github.login,
-        access,
-        listRepos: async (limit: number) => github.repos(await githubToken(accountId), limit),
-        ...(github.installUrl ? { installUrl: github.installUrl } : {}),
-      };
+      return contextFor({ ...account, github: account.github });
+    },
+
+    async session(req) {
+      const value = readCookie(req, sessionCookie);
+      if (!value || !/^[A-Za-z0-9_-]{20,200}$/.test(value)) return undefined;
+      const record = await getJson<BrowserSession>(kv, `session#${sha256(value)}`);
+      if (!record || record.expiresAt <= now()) return undefined;
+      const account = await getJson<Account>(kv, `account#${record.accountId}`);
+      if (!account?.github) return undefined;
+      return contextFor({ ...account, github: account.github });
     },
 
     challenge(req, res) {

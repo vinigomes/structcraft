@@ -10,6 +10,8 @@ export interface LandingOptions {
   repoUrl: string;
   /** Link para um relatório de demonstração, se houver. */
   demoUrl?: string;
+  /** Página da conta (só com login ligado). */
+  accountUrl?: string;
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -119,6 +121,7 @@ footer{padding:28px 0 40px;color:var(--graphite);font-size:15px;border-top:1px s
     <a href="#local">Rodar localmente</a>
     <a href="#mcp">Conectar à sua IA</a>
     ${o.demoUrl ? `<a href="${esc(o.demoUrl)}">Demonstração</a>` : ''}
+    ${o.accountUrl ? `<a href="${esc(o.accountUrl)}">Minha conta</a>` : ''}
     <a href="${esc(o.repoUrl)}">GitHub</a>
   </nav>
 </header>
