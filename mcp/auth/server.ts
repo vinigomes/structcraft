@@ -353,15 +353,17 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
       return back({ error: 'server_error', error_description: 'Falha ao falar com o GitHub.' });
     }
 
-    const existing = await kv.get(`ghuser#${String(user.id)}`);
-    const accountId = existing ?? `a_${randomToken(16)}`;
+    // A ligação usuário do GitHub → conta é gravada primeiro e só se não existe: dois logins
+    // simultâneos da mesma pessoa (em instâncias diferentes) caem na mesma conta.
+    const candidate = `a_${randomToken(16)}`;
+    const existing = await kv.putIfAbsent(`ghuser#${String(user.id)}`, candidate);
+    const accountId = existing ?? candidate;
     const account: Account = (existing ? await getJson<Account>(kv, `account#${existing}`) : undefined) ?? {
       id: accountId,
       createdAt: now(),
     };
     account.github = await sealLink(accountId, user, tokens);
     await putJson(kv, `account#${accountId}`, account);
-    if (!existing) await kv.put(`ghuser#${String(user.id)}`, accountId);
 
     const authCode = randomToken();
     await putJson(
@@ -505,7 +507,17 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
     if (fresh) return sealer.open(link.access, `github-access:${accountId}`);
     if (!link.refresh || (link.refreshExpiresAt !== undefined && link.refreshExpiresAt <= now()))
       throw new RemoteError('A conexão com o GitHub venceu. Conecte de novo.', 401);
-    const refreshed = await github.refresh(await sealer.open(link.refresh, `github-refresh:${accountId}`));
+    let refreshed: GitHubTokens;
+    try {
+      refreshed = await github.refresh(await sealer.open(link.refresh, `github-refresh:${accountId}`));
+    } catch (error) {
+      // O refresh token do GitHub é de uso único: se outra instância renovou no mesmo instante,
+      // a conta já tem o token novo.
+      const latest = (await getJson<Account>(kv, `account#${accountId}`))?.github;
+      if (latest?.accessExpiresAt !== undefined && latest.accessExpiresAt - GITHUB_REFRESH_MARGIN_MS > now())
+        return sealer.open(latest.access, `github-access:${accountId}`);
+      throw error;
+    }
     account.github = await sealLink(accountId, { id: link.userId, login: link.login }, refreshed);
     await putJson(kv, `account#${accountId}`, account);
     return refreshed.accessToken;

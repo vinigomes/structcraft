@@ -5,6 +5,7 @@ import { CfnBudget } from 'aws-cdk-lib/aws-budgets';
 import { Certificate, CertificateValidation } from 'aws-cdk-lib/aws-certificatemanager';
 import { Dashboard, GraphWidget, Metric, Stats } from 'aws-cdk-lib/aws-cloudwatch';
 import { AttributeType, BillingMode, Table, TableEncryption } from 'aws-cdk-lib/aws-dynamodb';
+import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Architecture, DockerImageCode, DockerImageFunction } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
@@ -22,6 +23,15 @@ export interface OnlineStackProps extends StackProps {
   budgetEmail?: string;
   /** Limite mensal do orçamento, em dólares. */
   monthlyBudgetUsd?: number;
+  /**
+   * Client id do GitHub App. Com ele, o login com GitHub liga; os segredos ficam no Parameter
+   * Store (SecureString) em `<secretsPrefix>github-client-secret` e `<secretsPrefix>auth-key`.
+   */
+  githubClientId?: string;
+  /** Nome curto do GitHub App, para o link de instalação. */
+  githubAppSlug?: string;
+  /** Prefixo dos parâmetros de segredo no Parameter Store. Padrão: /structcraft/. */
+  secretsPrefix?: string;
   /**
    * Imagem das duas Lambdas. Padrão: infra/Dockerfile construído a partir da raiz do repositório.
    * Os testes trocam por uma imagem pronta para não copiar o repositório.
@@ -58,7 +68,8 @@ const WORKER_TIMEOUT = Duration.minutes(15);
  * - API Gateway HTTP API (com structcraft.dev, se informado) → Lambda web (`structcraft serve`
  *   pelo Lambda Web Adapter).
  * - Lambda de análise disparada sem espera: clona em /tmp, grava o resultado no S3 e termina.
- * - S3 cifrado com KMS guarda só o resultado derivado; DynamoDB sob demanda guarda as travas.
+ * - S3 cifrado com KMS guarda só o resultado derivado; DynamoDB sob demanda guarda as travas
+ *   e, numa tabela própria, as contas e os tokens do login (só hashes e tokens cifrados).
  * - Sem VPC e sem NAT. Logs com prazo, painel de uso e alarme de orçamento.
  */
 export class StructcraftOnlineStack extends Stack {
@@ -67,6 +78,7 @@ export class StructcraftOnlineStack extends Stack {
   readonly worker: DockerImageFunction;
   readonly results: Bucket;
   readonly locks: Table;
+  readonly accounts: Table;
 
   constructor(scope: Construct, id: string, props: OnlineStackProps = {}) {
     super(scope, id, props);
@@ -105,6 +117,17 @@ export class StructcraftOnlineStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
+    // Contas do login: retidas se a stack for apagada, com recuperação para um ponto no tempo.
+    this.accounts = new Table(this, 'Accounts', {
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+      billingMode: BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'expiresAt',
+      encryption: TableEncryption.CUSTOMER_MANAGED,
+      encryptionKey: key,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
+
     const adapter = { AWS_LWA_PORT: '8080', AWS_LWA_READINESS_CHECK_PATH: '/health', PORT: '8080' };
     const storage = {
       STRUCTCRAFT_RESULTS_BUCKET: this.results.bucketName,
@@ -132,6 +155,11 @@ export class StructcraftOnlineStack extends Stack {
     key.grantEncryptDecrypt(this.worker);
 
     const publicUrl = props.domainName ? `https://${props.domainName}` : '';
+    const secretsPrefix = props.secretsPrefix ?? '/structcraft/';
+    if (!secretsPrefix.startsWith('/') || !secretsPrefix.endsWith('/'))
+      throw new Error('secretsPrefix precisa começar e terminar com /');
+    if (props.githubClientId && !props.domainName)
+      throw new Error('O login com GitHub precisa do domínio próprio (domainName)');
     this.web = new DockerImageFunction(this, 'Web', {
       description: 'structcraft: MCP, interface e páginas',
       code: image(['node', '--max-old-space-size=768', 'dist/cli/web.mjs']),
@@ -148,7 +176,15 @@ export class StructcraftOnlineStack extends Stack {
         NODE_ENV: 'production',
         STRUCTCRAFT_WORKER_FUNCTION: this.worker.functionName,
         STRUCTCRAFT_TOOL_WAIT_MS: '25000',
+        STRUCTCRAFT_AUTH_TABLE: this.accounts.tableName,
         ...(publicUrl ? { STRUCTCRAFT_PUBLIC_URL: publicUrl } : {}),
+        ...(props.githubClientId
+          ? {
+              STRUCTCRAFT_GITHUB_CLIENT_ID: props.githubClientId,
+              STRUCTCRAFT_SECRETS_PREFIX: secretsPrefix,
+              ...(props.githubAppSlug ? { STRUCTCRAFT_GITHUB_APP_SLUG: props.githubAppSlug } : {}),
+            }
+          : {}),
       },
     });
     this.results.grantRead(this.web, 'public/*');
@@ -156,6 +192,19 @@ export class StructcraftOnlineStack extends Stack {
     this.locks.grant(this.web, 'dynamodb:PutItem', 'dynamodb:DeleteItem');
     key.grantEncryptDecrypt(this.web);
     this.worker.grantInvoke(this.web);
+    this.accounts.grant(this.web, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem');
+    if (props.githubClientId) {
+      // Só os dois parâmetros do login; a chave aws/ssm padrão decifra pelo próprio serviço.
+      this.web.addToRolePolicy(
+        new PolicyStatement({
+          actions: ['ssm:GetParameters'],
+          resources: ['github-client-secret', 'auth-key'].map(
+            (name) =>
+              `arn:${this.partition}:ssm:${this.region}:${this.account}:parameter${secretsPrefix}${name}`,
+          ),
+        }),
+      );
+    }
 
     let domain: DomainName | undefined;
     if (props.domainName && props.hostedZoneId) {
@@ -263,5 +312,6 @@ export class StructcraftOnlineStack extends Stack {
 
     new CfnOutput(this, 'Url', { value: publicUrl || this.api.apiEndpoint });
     new CfnOutput(this, 'ResultsBucket', { value: this.results.bucketName });
+    new CfnOutput(this, 'AccountsTable', { value: this.accounts.tableName });
   }
 }

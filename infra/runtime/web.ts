@@ -3,7 +3,15 @@
  * AWS Lambda Web Adapter. As análises rodam na Lambda de análise e o resultado fica no S3.
  */
 import { startServe } from '../../cli/serve.js';
-import { dynamoLockTable, lambdaInvoker, requiredEnv, s3BlobStore } from './aws.js';
+import { authFromEnv, type AuthServer } from '../../mcp/auth/index.js';
+import {
+  dynamoKeyValueStore,
+  dynamoLockTable,
+  lambdaInvoker,
+  readSecureParameters,
+  requiredEnv,
+  s3BlobStore,
+} from './aws.js';
 import { createLambdaJob } from './lambda-job.js';
 import { BlobResultStore } from './result-store.js';
 
@@ -19,6 +27,7 @@ const job = createLambdaJob({
 });
 
 const publicUrl = process.env['STRUCTCRAFT_PUBLIC_URL'] ?? '';
+const auth = await loginFromEnvironment();
 const running = await startServe({
   port: Number(process.env['PORT'] ?? 8080),
   // O adaptador da Lambda fala com 127.0.0.1; fora dela (teste em contêiner) use 0.0.0.0.
@@ -26,5 +35,33 @@ const running = await startServe({
   ...(publicUrl ? { publicUrl } : {}),
   job,
   store,
+  ...(auth ? { auth } : {}),
 });
-console.log(`StructCraft online em ${running.url}`);
+console.log(`StructCraft online em ${running.url}${auth ? ', com login pelo GitHub' : ''}`);
+
+/**
+ * Login com GitHub: liga quando a stack informa o client id do GitHub App. Os dois segredos
+ * (do app e a chave do serviço) vêm do Parameter Store; as contas ficam no DynamoDB.
+ * Se algo faltar, o serviço sobe anônimo, como antes, e registra o motivo no log.
+ */
+async function loginFromEnvironment(): Promise<AuthServer | undefined> {
+  if (!process.env['STRUCTCRAFT_GITHUB_CLIENT_ID']) return undefined;
+  try {
+    const prefix = requiredEnv('STRUCTCRAFT_SECRETS_PREFIX');
+    const names = { secret: `${prefix}github-client-secret`, key: `${prefix}auth-key` };
+    const secrets = await readSecureParameters([names.secret, names.key]);
+    const kv = dynamoKeyValueStore(requiredEnv('STRUCTCRAFT_AUTH_TABLE'));
+    return authFromEnv(
+      {
+        ...process.env,
+        STRUCTCRAFT_GITHUB_CLIENT_SECRET: secrets[names.secret],
+        STRUCTCRAFT_AUTH_KEY: secrets[names.key],
+      },
+      publicUrl.replace(/\/$/, ''),
+      kv,
+    );
+  } catch (error) {
+    console.error(`Login com GitHub desligado: ${error instanceof Error ? error.message : String(error)}`);
+    return undefined;
+  }
+}

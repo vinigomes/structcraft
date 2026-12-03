@@ -2,6 +2,7 @@
  * App do CDK. Valores por contexto (`-c chave=valor` ou cdk.json):
  *   domainName, hostedZoneId  domínio próprio (structcraft.dev) e a zona dele no Route 53
  *   budgetEmail, monthlyBudgetUsd  alarme de orçamento
+ *   githubClientId, githubAppSlug  liga o login com GitHub (segredos no Parameter Store)
  */
 import { App, Tags } from 'aws-cdk-lib';
 
@@ -20,6 +21,8 @@ const domainName = context('domainName');
 const hostedZoneId = context('hostedZoneId');
 const budgetEmail = context('budgetEmail');
 const budget = context('monthlyBudgetUsd');
+const githubClientId = context('githubClientId');
+const githubAppSlug = context('githubAppSlug');
 const existingProviderArn = context('githubOidcProviderArn');
 
 new StructcraftOnlineStack(app, 'StructcraftOnline', {
@@ -29,6 +32,8 @@ new StructcraftOnlineStack(app, 'StructcraftOnline', {
   ...(hostedZoneId ? { hostedZoneId } : {}),
   ...(budgetEmail ? { budgetEmail } : {}),
   ...(budget ? { monthlyBudgetUsd: Number(budget) } : {}),
+  ...(githubClientId ? { githubClientId } : {}),
+  ...(githubAppSlug ? { githubAppSlug } : {}),
 });
 
 new DeployAccessStack(app, 'StructcraftDeployAccess', {

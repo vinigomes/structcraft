@@ -56,6 +56,29 @@ Para testar sem o domínio, deixe `STRUCTCRAFT_DOMAIN` vazio: o serviço fica no
 do API Gateway. Com o domínio, só `https://structcraft.dev` responde, porque o resource do MCP
 precisa bater com a URL.
 
+## Login com GitHub (opcional)
+
+Sem estes passos o serviço segue anônimo, só com repositórios públicos.
+
+1. Crie um GitHub App com o callback `https://structcraft.dev/auth/callback/github`, permissão
+   de leitura em Contents e Metadata, e "Expire user authorization tokens" ligado.
+2. Guarde os dois segredos no Parameter Store, como SecureString, na `us-east-1`:
+   - `/structcraft/github-client-secret`: o client secret do app
+   - `/structcraft/auth-key`: 32 bytes aleatórios em base64 (`openssl rand -base64 32`)
+3. Variáveis do repositório: `STRUCTCRAFT_GITHUB_CLIENT_ID` (client id do app) e
+   `STRUCTCRAFT_GITHUB_APP_SLUG` (o nome curto, para o link de instalação). O login exige o
+   domínio próprio.
+4. Run workflow de novo.
+
+As contas ficam na tabela `AccountsTable` (saída da stack), cifrada com a chave do serviço,
+retida se a stack for apagada e com recuperação para um ponto no tempo. Nela só há hashes dos
+tokens emitidos e o token do GitHub cifrado; nenhum segredo vai para a configuração da Lambda.
+Se um parâmetro faltar, a Lambda sobe sem login e registra o motivo no log. Trocar a
+`auth-key` desconecta todo mundo.
+
+Ainda falta: na AWS, a análise de repositório privado responde que não está disponível, porque
+a Lambda de análise ainda não recebe o token.
+
 ## Custo
 
 Parado, perto de US$ 3,50 por mês (zona do Route 53, chave KMS e o domínio). Cada análise de

@@ -8,6 +8,11 @@ export interface KeyValueStore {
   put(key: string, value: string, expiresAt?: number): Promise<void>;
   /** Lê e apaga numa operação só, para o que só pode ser usado uma vez (códigos, refresh tokens). */
   take(key: string): Promise<string | undefined>;
+  /**
+   * Grava só se a chave não existe (ou já venceu). Devolve o valor que já estava lá, se havia,
+   * para que duas instâncias ao mesmo tempo concordem num valor só.
+   */
+  putIfAbsent(key: string, value: string, expiresAt?: number): Promise<string | undefined>;
   delete(key: string): Promise<void>;
 }
 
@@ -34,6 +39,13 @@ export class MemoryKeyValueStore implements KeyValueStore {
     const entry = this.live(key);
     this.items.delete(key);
     return Promise.resolve(entry?.value);
+  }
+
+  putIfAbsent(key: string, value: string, expiresAt?: number): Promise<string | undefined> {
+    const current = this.live(key);
+    if (current) return Promise.resolve(current.value);
+    this.items.set(key, expiresAt === undefined ? { value } : { value, expiresAt });
+    return Promise.resolve(undefined);
   }
 
   delete(key: string): Promise<void> {
