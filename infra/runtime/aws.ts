@@ -2,11 +2,15 @@ import {
   ConditionalCheckFailedException,
   DeleteItemCommand,
   DynamoDBClient,
+  GetItemCommand,
   PutItemCommand,
+  type AttributeValue,
 } from '@aws-sdk/client-dynamodb';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetParametersCommand, SSMClient } from '@aws-sdk/client-ssm';
 
+import type { KeyValueStore } from '../../mcp/auth/kv.js';
 import type { BlobStore, InvokeWorker, LockTable } from './ports.js';
 
 /** Objetos no S3. A cifra (KMS) vem da configuração padrão do bucket. */
@@ -53,6 +57,87 @@ export function dynamoLockTable(table: string, client = new DynamoDBClient({})):
       await client.send(new DeleteItemCommand({ TableName: table, Key: { pk: { S: id } } }));
     },
   };
+}
+
+/**
+ * Contas, clientes e tokens do login numa tabela do DynamoDB (`pk` → `v`).
+ *
+ * O prazo fica em dois atributos: `exp` em milissegundos, conferido em toda leitura, e
+ * `expiresAt` em segundos, que o TTL do DynamoDB usa para apagar (com atraso de até dois dias,
+ * por isso a conferência na leitura).
+ */
+export function dynamoKeyValueStore(
+  table: string,
+  client = new DynamoDBClient({}),
+  now: () => number = Date.now,
+): KeyValueStore {
+  const key = (k: string) => ({ pk: { S: k } });
+  const item = (k: string, value: string, expiresAt?: number): Record<string, AttributeValue> => ({
+    ...key(k),
+    v: { S: value },
+    ...(expiresAt === undefined
+      ? {}
+      : { exp: { N: String(expiresAt) }, expiresAt: { N: String(Math.ceil(expiresAt / 1000)) } }),
+  });
+  const live = (found: Record<string, AttributeValue> | undefined): string | undefined => {
+    if (!found) return undefined;
+    const exp = found['exp']?.N;
+    if (exp !== undefined && Number(exp) <= now()) return undefined;
+    return found['v']?.S;
+  };
+  const get = async (k: string) => {
+    const out = await client.send(
+      new GetItemCommand({ TableName: table, Key: key(k), ConsistentRead: true }),
+    );
+    return live(out.Item);
+  };
+  return {
+    get,
+    async put(k, value, expiresAt) {
+      await client.send(new PutItemCommand({ TableName: table, Item: item(k, value, expiresAt) }));
+    },
+    async take(k) {
+      // Apagar devolvendo o item antigo é atômico: só uma instância recebe o valor.
+      const out = await client.send(
+        new DeleteItemCommand({ TableName: table, Key: key(k), ReturnValues: 'ALL_OLD' }),
+      );
+      return live(out.Attributes);
+    },
+    async putIfAbsent(k, value, expiresAt) {
+      try {
+        await client.send(
+          new PutItemCommand({
+            TableName: table,
+            Item: item(k, value, expiresAt),
+            ConditionExpression: 'attribute_not_exists(pk) OR exp <= :now',
+            ExpressionAttributeValues: { ':now': { N: String(now()) } },
+            ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+          }),
+        );
+        return undefined;
+      } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) return live(error.Item) ?? (await get(k));
+        throw error;
+      }
+    },
+    async delete(k) {
+      await client.send(new DeleteItemCommand({ TableName: table, Key: key(k) }));
+    },
+  };
+}
+
+/**
+ * Lê segredos do Parameter Store (SecureString), uma vez, na partida da Lambda. Devolve só os
+ * que existem; quem chama decide o que fazer se faltar algum.
+ */
+export async function readSecureParameters(
+  names: string[],
+  client = new SSMClient({}),
+): Promise<Record<string, string>> {
+  const out = await client.send(new GetParametersCommand({ Names: names, WithDecryption: true }));
+  const found: Record<string, string> = {};
+  for (const p of out.Parameters ?? []) if (p.Name && p.Value) found[p.Name] = p.Value;
+  return found;
 }
 
 /** Dispara a Lambda de análise sem esperar (InvocationType Event). */

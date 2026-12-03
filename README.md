@@ -333,7 +333,7 @@ Com as variáveis abaixo, o `/mcp` passa a exigir login: o StructCraft vira o se
 - `STRUCTCRAFT_AUTH_KEY`: chave do serviço em base64, com 32 bytes ou mais (`openssl rand -base64 32`). Cifra os tokens do GitHub e assina os links da interface.
 - `--public-url` (ou `STRUCTCRAFT_PUBLIC_URL`) é obrigatória com login: é o emissor dos tokens.
 
-Com login, cada resultado fica na conta de quem pediu, o acesso ao repositório é reconferido no GitHub antes de servir um resultado guardado, e `structcraft_open_ui` devolve um link pessoal válido por 15 minutos. O token do GitHub só vai para o clone por variável de ambiente do git, restrito a `https://github.com/`. Nesta versão as contas ficam na memória do processo: reiniciar o serviço desconecta todo mundo.
+Com login, cada resultado fica na conta de quem pediu, o acesso ao repositório é reconferido no GitHub antes de servir um resultado guardado, e `structcraft_open_ui` devolve um link pessoal válido por 15 minutos. O token do GitHub só vai para o clone por variável de ambiente do git, restrito a `https://github.com/`. Rodando com `structcraft serve`, as contas ficam na memória do processo e reiniciar desconecta todo mundo; na AWS, ficam no DynamoDB (veja `infra/README.md`).
 
 A landing estática e uma demonstração vão para o GitHub Pages pelo workflow `Site` (`npm run build:site` gera em `site/`).
 

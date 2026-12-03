@@ -94,6 +94,7 @@ const github = new FakeGitHub();
 let running: RunningServer;
 let auth: AuthServer;
 let base: string;
+const kv = new MemoryKeyValueStore();
 
 const verifier = 'v'.repeat(64);
 const challenge = s256(verifier);
@@ -184,7 +185,7 @@ beforeAll(async () => {
   const keys = deriveKeys(Buffer.alloc(32, 7));
   auth = createAuthServer({
     issuer: base,
-    kv: new MemoryKeyValueStore(),
+    kv,
     sealer: new AesGcmSealer(keys.sealing),
     signingKey: keys.signing,
     github,
@@ -441,6 +442,14 @@ describe('MCP com login', () => {
     ).toBeUndefined();
   });
 
+  it('a mesma pessoa conectando de novo continua na mesma conta', async () => {
+    await connect();
+    const first = await kv.get('ghuser#4242');
+    expect(first).toMatch(/^a_/);
+    await connect();
+    expect(await kv.get('ghuser#4242')).toBe(first);
+  });
+
   it('renova o token do GitHub quando ele vence', async () => {
     github.accessTtlMs = 60_000; // vence dentro da margem de 5 minutos
     const { access } = await connect();
@@ -460,6 +469,16 @@ describe('MCP com login', () => {
 });
 
 describe('peças do login', () => {
+  it('putIfAbsent grava só a primeira vez e respeita o prazo', async () => {
+    let clock = 1_000;
+    const store = new MemoryKeyValueStore(() => clock);
+    expect(await store.putIfAbsent('k', 'a', 2_000)).toBeUndefined();
+    expect(await store.putIfAbsent('k', 'b')).toBe('a');
+    clock = 2_000;
+    expect(await store.putIfAbsent('k', 'c')).toBeUndefined();
+    expect(await store.get('k')).toBe('c');
+  });
+
   it('credencial do clone fica no cabeçalho, restrita ao github.com', () => {
     const env = githubAuthEnv('ghu_segredo');
     expect(env['GIT_CONFIG_KEY_0']).toBe('http.https://github.com/.extraHeader');

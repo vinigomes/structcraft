@@ -12,6 +12,16 @@ import {
   type RepoRef,
   type StoredAnalysis,
 } from '../../core/remote/github.js';
+import {
+  ConditionalCheckFailedException,
+  DeleteItemCommand,
+  GetItemCommand,
+  PutItemCommand,
+  type AttributeValue,
+  type DynamoDBClient,
+} from '@aws-sdk/client-dynamodb';
+
+import { dynamoKeyValueStore } from '../runtime/aws.js';
 import { createLambdaJob, lockId } from '../runtime/lambda-job.js';
 import type { BlobStore, LockTable, WorkerEvent } from '../runtime/ports.js';
 import { BlobResultStore, errorKey, resultKey } from '../runtime/result-store.js';
@@ -330,5 +340,85 @@ describe('handleWorkerEvent', () => {
     expect(seen).toEqual([{ owner: 'acme', repo: 'app', ref: 'feat/x' }]);
     expect(await handleWorkerEvent({ repo: '../etc' }, deps)).toEqual({ ok: false, status: 400 });
     expect(await handleWorkerEvent(null, deps)).toEqual({ ok: false, status: 400 });
+  });
+});
+
+/**
+ * DynamoDB falso, só com o que o armazenamento do login usa: GetItem, PutItem (com ou sem a
+ * condição de "não existe ou venceu") e DeleteItem com o item antigo.
+ */
+class FakeDynamo {
+  readonly items = new Map<string, Record<string, AttributeValue>>();
+  readonly sent: unknown[] = [];
+  send(command: unknown): Promise<unknown> {
+    this.sent.push(command);
+    if (command instanceof GetItemCommand) {
+      return Promise.resolve({ Item: this.items.get(command.input.Key?.['pk']?.S ?? '') });
+    }
+    if (command instanceof PutItemCommand) {
+      const item = command.input.Item ?? {};
+      const pk = item['pk']?.S ?? '';
+      const old = this.items.get(pk);
+      if (command.input.ConditionExpression && old) {
+        const now = Number(command.input.ExpressionAttributeValues?.[':now']?.N);
+        const exp = old['exp']?.N;
+        if (exp === undefined || Number(exp) > now) {
+          return Promise.reject(
+            new ConditionalCheckFailedException({ message: 'condição', $metadata: {}, Item: old }),
+          );
+        }
+      }
+      this.items.set(pk, item);
+      return Promise.resolve({});
+    }
+    if (command instanceof DeleteItemCommand) {
+      const pk = command.input.Key?.['pk']?.S ?? '';
+      const old = this.items.get(pk);
+      this.items.delete(pk);
+      return Promise.resolve(command.input.ReturnValues === 'ALL_OLD' ? { Attributes: old } : {});
+    }
+    return Promise.reject(new Error('comando inesperado'));
+  }
+}
+
+describe('dynamoKeyValueStore', () => {
+  function setup() {
+    let clock = 1_000_000;
+    const db = new FakeDynamo();
+    const kv = dynamoKeyValueStore('contas', db as unknown as DynamoDBClient, () => clock);
+    return { db, kv, advance: (ms: number) => (clock += ms) };
+  }
+
+  it('grava, lê e apaga; o prazo vale na leitura e vira TTL em segundos', async () => {
+    const { db, kv, advance } = setup();
+    await kv.put('account#a', '{"id":"a"}');
+    await kv.put('code#x', 'c', 1_000_500);
+    expect(await kv.get('account#a')).toBe('{"id":"a"}');
+    expect(db.items.get('code#x')?.['expiresAt']?.N).toBe('1001');
+    expect(await kv.get('code#x')).toBe('c');
+    advance(500);
+    // o TTL do DynamoDB pode demorar: a leitura já trata como vencido
+    expect(await kv.get('code#x')).toBeUndefined();
+    await kv.delete('account#a');
+    expect(await kv.get('account#a')).toBeUndefined();
+    const gets = db.sent.filter((c) => c instanceof GetItemCommand);
+    expect(gets.every((c) => c.input.ConsistentRead === true)).toBe(true);
+  });
+
+  it('take entrega o valor uma vez só', async () => {
+    const { kv } = setup();
+    await kv.put('code#y', 'uma-vez', 2_000_000);
+    expect(await kv.take('code#y')).toBe('uma-vez');
+    expect(await kv.take('code#y')).toBeUndefined();
+  });
+
+  it('putIfAbsent devolve o valor que já estava e grava por cima do vencido', async () => {
+    const { kv, advance } = setup();
+    expect(await kv.putIfAbsent('ghuser#1', 'a_1')).toBeUndefined();
+    expect(await kv.putIfAbsent('ghuser#1', 'a_2')).toBe('a_1');
+    await kv.put('pending#p', 'x', 1_000_100);
+    advance(100);
+    expect(await kv.putIfAbsent('pending#p', 'y')).toBeUndefined();
+    expect(await kv.get('pending#p')).toBe('y');
   });
 });

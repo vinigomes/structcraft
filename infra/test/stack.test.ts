@@ -112,6 +112,68 @@ describe('StructcraftOnlineStack', () => {
     expect(worker).not.toContain('dynamodb:PutItem');
   });
 
+  it('contas do login numa tabela própria, retida, com recuperação e cifrada', () => {
+    const t = synth();
+    t.resourceCountIs('AWS::DynamoDB::Table', 2);
+    t.hasResource('AWS::DynamoDB::Table', {
+      DeletionPolicy: 'Retain',
+      Properties: Match.objectLike({
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true },
+        TimeToLiveSpecification: { AttributeName: 'expiresAt', Enabled: true },
+        SSESpecification: Match.objectLike({ SSEEnabled: true, SSEType: 'KMS' }),
+      }),
+    });
+    const policies = Object.values(t.findResources('AWS::IAM::Policy')).map((p) =>
+      JSON.stringify((p as { Properties: unknown }).Properties),
+    );
+    const web = policies.find((p) => p.includes('WebServiceRole')) ?? '';
+    expect(web).toContain('dynamodb:GetItem');
+    // sem login configurado, nada de Parameter Store
+    expect(web).not.toContain('ssm:GetParameters');
+  });
+
+  it('com o GitHub App, liga o login e lê só os dois segredos do Parameter Store', () => {
+    const t = synth({
+      domainName: 'structcraft.dev',
+      hostedZoneId: 'Z123',
+      githubClientId: 'Iv1.teste',
+      githubAppSlug: 'structcraft',
+    });
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      ImageConfig: { Command: Match.arrayWith(['dist/cli/web.mjs']) },
+      Environment: {
+        Variables: Match.objectLike({
+          STRUCTCRAFT_GITHUB_CLIENT_ID: 'Iv1.teste',
+          STRUCTCRAFT_GITHUB_APP_SLUG: 'structcraft',
+          STRUCTCRAFT_SECRETS_PREFIX: '/structcraft/',
+        }),
+      },
+    });
+    const web =
+      Object.values(t.findResources('AWS::IAM::Policy'))
+        .map((p) => JSON.stringify((p as { Properties: unknown }).Properties))
+        .find((p) => p.includes('WebServiceRole')) ?? '';
+    expect(web).toContain('ssm:GetParameters');
+    expect(web).toContain(':parameter/structcraft/github-client-secret');
+    expect(web).toContain(':parameter/structcraft/auth-key');
+    // os segredos nunca vão para a configuração da Lambda
+    const fns = JSON.stringify(t.findResources('AWS::Lambda::Function'));
+    expect(fns).not.toContain('STRUCTCRAFT_GITHUB_CLIENT_SECRET');
+    expect(fns).not.toContain('STRUCTCRAFT_AUTH_KEY');
+  });
+
+  it('login sem domínio próprio ou com prefixo inválido não sintetiza', () => {
+    expect(() => synth({ githubClientId: 'Iv1.teste' })).toThrow('domínio');
+    expect(() =>
+      synth({
+        domainName: 'structcraft.dev',
+        hostedZoneId: 'Z',
+        githubClientId: 'x',
+        secretsPrefix: 'sem-barra',
+      }),
+    ).toThrow('secretsPrefix');
+  });
+
   it('limita pedidos no API Gateway', () => {
     synth().hasResourceProperties('AWS::ApiGatewayV2::Stage', {
       StageName: '$default',

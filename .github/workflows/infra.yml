@@ -83,3 +83,5 @@ jobs:
           -c domainName="${{ vars.STRUCTCRAFT_DOMAIN }}"
           -c hostedZoneId="${{ vars.AWS_HOSTED_ZONE_ID }}"
           -c budgetEmail="${{ vars.AWS_BUDGET_EMAIL }}"
+          -c githubClientId="${{ vars.STRUCTCRAFT_GITHUB_CLIENT_ID }}"
+          -c githubAppSlug="${{ vars.STRUCTCRAFT_GITHUB_APP_SLUG }}"
