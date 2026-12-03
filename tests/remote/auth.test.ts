@@ -184,8 +184,11 @@ async function connect(): Promise<{ clientId: string; access: string; refresh: s
 }
 
 beforeAll(async () => {
+  // os repos são criados antes de subir o servidor: git síncrono no meio dos testes trava o
+  // processo, e a volta do event loop pode fechar por keep-alive um socket que o fetch acabou de reusar
   makeRepo('privado', 'layers');
   makeRepo('outro', 'minimal-cycle');
+  makeRepo('conta', 'layers');
   // a porta só é conhecida depois de subir; o emissor precisa dela, então sobe em duas etapas
   const probe = await startServe({ port: 0, host: '127.0.0.1' });
   const port = new URL(probe.url).port;
@@ -532,7 +535,6 @@ describe('página da conta', () => {
   });
 
   it('entra com o GitHub, lista os repositórios, filtra e abre a análise', async () => {
-    makeRepo('conta', 'layers');
     const cookie = await browserLogin();
     const page = await fetch(`${base}/conta`, { headers: { cookie } });
     expect(page.status).toBe(200);
