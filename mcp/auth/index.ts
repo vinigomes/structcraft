@@ -6,6 +6,13 @@ import { createAuthServer, type AuthServer } from './server.js';
 
 export { createAuthServer, type AccountContext, type AuthServer } from './server.js';
 export { MemoryKeyValueStore, type KeyValueStore } from './kv.js';
+export {
+  ACCOUNT_PAGE_HEADERS,
+  accountErrorPage,
+  accountLoginPage,
+  accountPage,
+  progressPage,
+} from './pages.js';
 
 /**
  * Liga o login com GitHub a partir de variáveis de ambiente. Sem `STRUCTCRAFT_GITHUB_CLIENT_ID`

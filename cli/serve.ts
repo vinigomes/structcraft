@@ -13,16 +13,30 @@ import {
   type RemoteLimits,
   type RepoRef,
   type ResultStore,
+  storeKeyOf,
 } from '../core/remote/github.js';
 import { buildPayload, renderAppHtml } from '../core/report/html.js';
 import { redactUrl } from '../core/security/redact.js';
 import { renderLanding, renderLoading } from '../core/site/landing.js';
 import { TOOL_VERSION } from '../core/version.js';
-import { authFromEnv, type AccountContext, type AuthServer } from '../mcp/auth/index.js';
+import {
+  ACCOUNT_PAGE_HEADERS,
+  accountErrorPage,
+  accountLoginPage,
+  accountPage,
+  authFromEnv,
+  progressPage,
+  type AccountContext,
+  type AuthServer,
+} from '../mcp/auth/index.js';
+import { MAX_REPO_LIST } from '../mcp/auth/github.js';
 import { createRemoteMcpServer } from '../mcp/remote.js';
 import type { CliIO } from './program.js';
 
 export const REPO_URL = 'https://github.com/vinigomes/structcraft';
+/** Repositórios mostrados na página da conta (o filtro procura em até MAX_REPO_LIST). */
+const DEFAULT_ACCOUNT_LIST = 200;
+const PAGE_WAIT_MS = 8_000;
 
 export interface ServeOptions {
   port: number;
@@ -39,6 +53,8 @@ export interface ServeOptions {
   store?: ResultStore;
   /** Quanto as tools do MCP esperam a análise antes de responder "em andamento". */
   toolWaitMs?: number;
+  /** Quanto a página da conta espera a análise antes de mostrar "analisando". */
+  pageWaitMs?: number;
   /** Análises novas (sem cache) por IP por hora. */
   perIpPerHour?: number;
   /**
@@ -140,6 +156,7 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
           version: TOOL_VERSION,
           repoUrl: REPO_URL,
           ...(options.demoUrl ? { demoUrl: options.demoUrl } : {}),
+          ...(options.auth ? { accountUrl: '/conta' } : {}),
         }),
       );
     }
@@ -150,6 +167,55 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
         return redirect(res, viewPath(ref));
       } catch {
         return redirect(res, '/');
+      }
+    }
+
+    // página da conta: entrar com o GitHub, ver os repositórios e abrir a análise de cada um
+    if (options.auth && (path === '/conta' || path === '/conta/abrir')) {
+      const account = await options.auth.session(req);
+      if (!account) {
+        if (path === '/conta/abrir') return redirect(res, '/conta');
+        return sendPage(res, 200, accountLoginPage('/conta/entrar'));
+      }
+      if (path === '/conta') {
+        const filter = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
+        let list;
+        try {
+          list = await account.listRepos(filter ? MAX_REPO_LIST : DEFAULT_ACCOUNT_LIST);
+        } catch (error) {
+          const status = error instanceof RemoteError ? error.status : 500;
+          return sendPage(res, status, accountErrorPage(redactUrl((error as Error).message), '/conta'));
+        }
+        const needle = filter.toLowerCase();
+        const repos = needle ? list.repos.filter((r) => r.repo.toLowerCase().includes(needle)) : list.repos;
+        return sendPage(
+          res,
+          200,
+          accountPage({
+            login: account.login,
+            repos: repos.slice(0, DEFAULT_ACCOUNT_LIST),
+            filter,
+            truncated: list.truncated || repos.length > DEFAULT_ACCOUNT_LIST,
+            openUrl: (repo) => `/conta/abrir?${new URLSearchParams({ repo }).toString()}`,
+            ...(account.installUrl ? { installUrl: account.installUrl } : {}),
+            logoutUrl: '/conta/sair',
+          }),
+        );
+      }
+      let ref: RepoRef;
+      try {
+        ref = parseRepo(url.searchParams.get('repo') ?? '');
+      } catch {
+        return redirect(res, '/conta');
+      }
+      try {
+        const result = await analyzer.analyzeWithin(ref, options.pageWaitMs ?? PAGE_WAIT_MS, account.access);
+        if (result.status === 'pending')
+          return sendPage(res, 202, progressPage(`${ref.owner}/${ref.repo}`, '/conta'));
+        return redirect(res, options.auth.viewLink(storeKeyOf(result.analysis)));
+      } catch (error) {
+        const status = error instanceof RemoteError ? error.status : 500;
+        return sendPage(res, status, accountErrorPage(redactUrl((error as Error).message), '/conta'));
       }
     }
 
@@ -293,6 +359,13 @@ function send(res: ServerResponse, status: number, type: string, body: string): 
     'referrer-policy': 'no-referrer',
   });
   res.end(body);
+  return true;
+}
+
+/** Páginas da conta: sem script, sem iframe, formulários só para o próprio site. */
+function sendPage(res: ServerResponse, status: number, html: string): Sent {
+  res.writeHead(status, ACCOUNT_PAGE_HEADERS);
+  res.end(html);
   return true;
 }
 
