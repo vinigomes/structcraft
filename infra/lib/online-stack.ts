@@ -132,6 +132,8 @@ export class StructcraftOnlineStack extends Stack {
     const storage = {
       STRUCTCRAFT_RESULTS_BUCKET: this.results.bucketName,
       STRUCTCRAFT_LOCKS_TABLE: this.locks.tableName,
+      // cifra o token do GitHub no caminho entre as Lambdas
+      STRUCTCRAFT_KEY_ID: key.keyArn,
     };
 
     this.worker = new DockerImageFunction(this, 'Worker', {
@@ -151,6 +153,7 @@ export class StructcraftOnlineStack extends Stack {
     });
     this.results.grantPut(this.worker, 'public/*');
     this.results.grantPut(this.worker, 'errors/*');
+    this.results.grantPut(this.worker, 'accounts/*');
     this.locks.grant(this.worker, 'dynamodb:DeleteItem');
     key.grantEncryptDecrypt(this.worker);
 
@@ -189,6 +192,7 @@ export class StructcraftOnlineStack extends Stack {
     });
     this.results.grantRead(this.web, 'public/*');
     this.results.grantRead(this.web, 'errors/*');
+    this.results.grantRead(this.web, 'accounts/*');
     this.locks.grant(this.web, 'dynamodb:PutItem', 'dynamodb:DeleteItem');
     key.grantEncryptDecrypt(this.web);
     this.worker.grantInvoke(this.web);

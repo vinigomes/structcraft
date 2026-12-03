@@ -6,12 +6,13 @@ import {
   PutItemCommand,
   type AttributeValue,
 } from '@aws-sdk/client-dynamodb';
+import { DecryptCommand, EncryptCommand, KMSClient } from '@aws-sdk/client-kms';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { GetParametersCommand, SSMClient } from '@aws-sdk/client-ssm';
 
 import type { KeyValueStore } from '../../mcp/auth/kv.js';
-import type { BlobStore, InvokeWorker, LockTable } from './ports.js';
+import type { BlobStore, InvokeWorker, LockTable, TokenCipher } from './ports.js';
 
 /** Objetos no S3. A cifra (KMS) vem da configuração padrão do bucket. */
 export function s3BlobStore(bucket: string, client = new S3Client({})): BlobStore {
@@ -138,6 +139,37 @@ export async function readSecureParameters(
   const found: Record<string, string> = {};
   for (const p of out.Parameters ?? []) if (p.Name && p.Value) found[p.Name] = p.Value;
   return found;
+}
+
+/**
+ * Cifra do token entre as Lambdas com a chave KMS do serviço. O contexto (conta e repositório)
+ * entra na cifra e fica no registro do CloudTrail; o token, não.
+ */
+export function kmsTokenCipher(keyId: string, client = new KMSClient({})): TokenCipher {
+  return {
+    async seal(token, context) {
+      const out = await client.send(
+        new EncryptCommand({
+          KeyId: keyId,
+          Plaintext: Buffer.from(token, 'utf8'),
+          EncryptionContext: context,
+        }),
+      );
+      if (!out.CiphertextBlob) throw new Error('KMS não devolveu o texto cifrado');
+      return Buffer.from(out.CiphertextBlob).toString('base64');
+    },
+    async open(sealed, context) {
+      const out = await client.send(
+        new DecryptCommand({
+          KeyId: keyId,
+          CiphertextBlob: Buffer.from(sealed, 'base64'),
+          EncryptionContext: context,
+        }),
+      );
+      if (!out.Plaintext) throw new Error('KMS não devolveu o texto');
+      return Buffer.from(out.Plaintext).toString('utf8');
+    },
+  };
 }
 
 /** Dispara a Lambda de análise sem esperar (InvocationType Event). */

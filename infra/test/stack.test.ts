@@ -110,6 +110,19 @@ describe('StructcraftOnlineStack', () => {
     expect(worker).toContain('s3:PutObject');
     expect(worker).not.toContain('lambda:InvokeFunction');
     expect(worker).not.toContain('dynamodb:PutItem');
+    // resultados de conta: a análise grava, a web lê
+    expect(worker).toContain('/accounts/*');
+    expect(web).toContain('/accounts/*');
+  });
+
+  it('as duas Lambdas recebem a chave que cifra o token do GitHub entre elas', () => {
+    const t = synth();
+    for (const cmd of ['dist/cli/web.mjs', 'dist/cli/worker.mjs']) {
+      t.hasResourceProperties('AWS::Lambda::Function', {
+        ImageConfig: { Command: Match.arrayWith([cmd]) },
+        Environment: { Variables: Match.objectLike({ STRUCTCRAFT_KEY_ID: Match.anyValue() }) },
+      });
+    }
   });
 
   it('contas do login numa tabela própria, retida, com recuperação e cifrada', () => {

@@ -19,7 +19,30 @@ export interface LockTable {
 /** Dispara a Lambda de análise sem esperar a resposta. */
 export type InvokeWorker = (event: WorkerEvent) => Promise<void>;
 
-/** O que a Lambda de análise recebe: só o repositório, no formato "dono/repo[@ref]". */
+/**
+ * O que a Lambda de análise recebe: o repositório, no formato "dono/repo[@ref]", e, para
+ * repositório privado, a conta dona do resultado e o token do GitHub cifrado para ela.
+ */
 export interface WorkerEvent {
   repo: string;
+  /** Conta (`acct:<id>`) que pediu; o resultado fica só nela. */
+  scope?: string;
+  /** Token do GitHub da pessoa, cifrado com `TokenCipher` e amarrado à conta e ao repositório. */
+  token?: string;
 }
+
+/**
+ * Cifra o token do GitHub no caminho entre as Lambdas (KMS na AWS). O contexto entra na cifra:
+ * o token só abre para a mesma conta e o mesmo repositório.
+ */
+export interface TokenCipher {
+  seal(token: string, context: Record<string, string>): Promise<string>;
+  open(sealed: string, context: Record<string, string>): Promise<string>;
+}
+
+/** Contexto da cifra do token: conta e repositório do pedido. */
+export const tokenContext = (scope: string, repo: string): Record<string, string> => ({
+  purpose: 'structcraft-clone',
+  scope,
+  repo,
+});
