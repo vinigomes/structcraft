@@ -20,7 +20,11 @@ export const resultKey = (key: string): string =>
   key.startsWith(ACCOUNT_SCOPE_PREFIX)
     ? `${ACCOUNTS_PREFIX}${key.slice(ACCOUNT_SCOPE_PREFIX.length)}.json`
     : `${RESULTS_PREFIX}${key}.json`;
-export const errorKey = (slug: string): string => `${ERRORS_PREFIX}${slug}.json`;
+/** Falha guardada para a chave de `storeKey()`; a de uma conta fica em `errors/accounts/<id>/`. */
+export const errorKey = (key: string): string =>
+  key.startsWith(ACCOUNT_SCOPE_PREFIX)
+    ? `${ERRORS_PREFIX}${ACCOUNTS_PREFIX}${key.slice(ACCOUNT_SCOPE_PREFIX.length)}.json`
+    : `${ERRORS_PREFIX}${key}.json`;
 
 export interface StoredError {
   message: string;

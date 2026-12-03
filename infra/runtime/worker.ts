@@ -5,12 +5,13 @@
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 
-import { dynamoLockTable, requiredEnv, s3BlobStore } from './aws.js';
+import { dynamoLockTable, kmsTokenCipher, requiredEnv, s3BlobStore } from './aws.js';
 import { BlobResultStore } from './result-store.js';
 import { handleWorkerEvent } from './worker-handler.js';
 
 const store = new BlobResultStore(s3BlobStore(requiredEnv('STRUCTCRAFT_RESULTS_BUCKET')), { ttlMs: 0 });
 const locks = dynamoLockTable(requiredEnv('STRUCTCRAFT_LOCKS_TABLE'));
+const cipher = kmsTokenCipher(requiredEnv('STRUCTCRAFT_KEY_ID'));
 const workRoot = join(process.env['TMPDIR'] ?? '/tmp', 'structcraft-jobs');
 
 const server = createServer((req, res) => {
@@ -31,7 +32,7 @@ const server = createServer((req, res) => {
     } catch {
       // evento inválido: handleWorkerEvent responde 400
     }
-    void handleWorkerEvent(event, { store, locks, jobOptions: { workRoot } })
+    void handleWorkerEvent(event, { store, locks, cipher, jobOptions: { workRoot } })
       .catch(() => ({ ok: false, status: 500 }))
       .then((result) => {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));

@@ -76,8 +76,11 @@ tokens emitidos e o token do GitHub cifrado; nenhum segredo vai para a configura
 Se um parâmetro faltar, a Lambda sobe sem login e registra o motivo no log. Trocar a
 `auth-key` desconecta todo mundo.
 
-Ainda falta: na AWS, a análise de repositório privado responde que não está disponível, porque
-a Lambda de análise ainda não recebe o token.
+Para um repositório privado, a Lambda web cifra o token do GitHub com a chave do serviço,
+amarrado à conta e ao repositório do pedido, e só então chama a Lambda de análise. Ela abre o
+token, clona e grava o resultado em `accounts/<conta>/` no bucket (falhas em
+`errors/accounts/<conta>/`), separado dos resultados públicos. O token aberto nunca vai para o
+evento, o log ou o bucket.
 
 ## Custo
 

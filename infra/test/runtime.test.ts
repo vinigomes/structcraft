@@ -9,6 +9,8 @@ import {
   RemoteAnalyzer,
   RemoteError,
   runAnalysisJob,
+  type JobOptions,
+  type RepoAccess,
   type RepoRef,
   type StoredAnalysis,
 } from '../../core/remote/github.js';
@@ -23,7 +25,7 @@ import {
 
 import { dynamoKeyValueStore } from '../runtime/aws.js';
 import { createLambdaJob, lockId } from '../runtime/lambda-job.js';
-import type { BlobStore, LockTable, WorkerEvent } from '../runtime/ports.js';
+import type { BlobStore, LockTable, TokenCipher, WorkerEvent } from '../runtime/ports.js';
 import { BlobResultStore, errorKey, resultKey } from '../runtime/result-store.js';
 import { handleWorkerEvent } from '../runtime/worker-handler.js';
 
@@ -63,6 +65,27 @@ function analysis(key: string, analyzedAt = Date.now()): StoredAnalysis {
     analyzedAt,
   };
 }
+
+/** Cifra falsa: guarda o token fora do evento e só devolve com o mesmo contexto. */
+class FakeCipher implements TokenCipher {
+  private readonly sealed = new Map<string, { token: string; context: string }>();
+  seal(token: string, context: Record<string, string>): Promise<string> {
+    const id = `selado-${String(this.sealed.size + 1)}`;
+    this.sealed.set(id, { token, context: JSON.stringify(context) });
+    return Promise.resolve(id);
+  }
+  open(sealed: string, context: Record<string, string>): Promise<string> {
+    const entry = this.sealed.get(sealed);
+    if (entry?.context !== JSON.stringify(context)) return Promise.reject(new Error('contexto errado'));
+    return Promise.resolve(entry.token);
+  }
+}
+
+const privateAccess = {
+  scope: 'acct:a1',
+  token: () => Promise.resolve('ghu_segredo'),
+  canRead: () => Promise.resolve(true),
+};
 
 const ref: RepoRef = { owner: 'acme', repo: 'app' };
 const noSleep = () => Promise.resolve();
@@ -113,7 +136,7 @@ describe('BlobResultStore', () => {
 });
 
 describe('createLambdaJob', () => {
-  it('recusa repositório privado até o token chegar à Lambda de análise', async () => {
+  it('sem cifra configurada, recusa repositório privado', async () => {
     const job = createLambdaJob({
       store: new BlobResultStore(new MemoryBlobs(), { ttlMs: 1e9 }),
       locks: new MemoryLocks(),
@@ -126,6 +149,32 @@ describe('createLambdaJob', () => {
       canRead: () => Promise.resolve(true),
     };
     await expect(job(ref, access)).rejects.toMatchObject({ status: 501 });
+  });
+
+  it('repositório privado: manda o token cifrado com a conta e espera o resultado na conta', async () => {
+    const blobs = new MemoryBlobs();
+    const locks = new MemoryLocks();
+    const events: WorkerEvent[] = [];
+    const job = createLambdaJob({
+      store: new BlobResultStore(blobs, { ttlMs: 1e9 }),
+      locks,
+      cipher: new FakeCipher(),
+      invoke: async (event) => {
+        events.push(event);
+        expect(locks.held.has(lockId('acct:a1/acme/app'))).toBe(true);
+        // o resultado público do mesmo repositório não serve para a conta
+        await blobs.put(resultKey('acme/app'), JSON.stringify(analysis('acme/app')));
+        await blobs.put(
+          resultKey('acct:a1/acme/app'),
+          JSON.stringify({ ...analysis('acme/app'), scope: 'acct:a1' }),
+        );
+      },
+      sleep: noSleep,
+    });
+    const result = await job(ref, privateAccess);
+    expect(result.scope).toBe('acct:a1');
+    expect(events).toEqual([{ repo: 'acme/app', scope: 'acct:a1', token: 'selado-1' }]);
+    expect(JSON.stringify(events)).not.toContain('ghu_segredo');
   });
 
   it('pega a trava, dispara a análise uma vez e devolve o resultado quando ele aparece', async () => {
@@ -323,6 +372,55 @@ describe('handleWorkerEvent', () => {
     const body = blobs.items.get(errorKey('acme/app')) ?? '';
     expect(body).toContain('Falha ao analisar acme/app.');
     expect(body).not.toContain('segredo');
+  });
+
+  it('repositório privado: abre o token só para a conta e o repositório do pedido', async () => {
+    const cipher = new FakeCipher();
+    const blobs = new MemoryBlobs();
+    const locks = new MemoryLocks();
+    await locks.acquire(lockId('acct:a1/acme/app'));
+    const token = await cipher.seal('ghu_segredo', {
+      purpose: 'structcraft-clone',
+      scope: 'acct:a1',
+      repo: 'acme/app',
+    });
+    const seen: string[] = [];
+    const deps = {
+      store: new BlobResultStore(blobs, { ttlMs: 0 }),
+      locks,
+      cipher,
+      jobOptions,
+      job: async (r: RepoRef, o: JobOptions, access?: RepoAccess) => {
+        seen.push(await (access?.token() ?? Promise.resolve('sem token')));
+        return runAnalysisJob(r, o, access);
+      },
+      log: () => undefined,
+    };
+    const ok = await handleWorkerEvent({ repo: 'acme/app', scope: 'acct:a1', token }, deps);
+    expect(ok).toEqual({ ok: true, status: 200 });
+    expect(seen).toEqual(['ghu_segredo']);
+    const stored = JSON.parse(blobs.items.get(resultKey('acct:a1/acme/app')) ?? '{}') as StoredAnalysis;
+    expect(stored.scope).toBe('acct:a1');
+    expect(blobs.items.has(resultKey('acme/app'))).toBe(false);
+    expect(locks.held.size).toBe(0);
+
+    // o mesmo token não abre para outra conta: a falha fica na conta pedida, sem o token
+    const other = await handleWorkerEvent({ repo: 'acme/app', scope: 'acct:a2', token }, deps);
+    expect(other).toEqual({ ok: false, status: 401 });
+    expect(blobs.items.get(errorKey('acct:a2/acme/app'))).toContain('Conecte de novo');
+    expect(errorKey('acct:a2/acme/app')).toBe('errors/accounts/a2/acme/app.json');
+    expect([...blobs.items.values()].join()).not.toContain('ghu_segredo');
+    // conta em formato inválido e token sem cifra configurada
+    const withoutCipher = { ...deps };
+    delete (withoutCipher as { cipher?: TokenCipher }).cipher;
+    expect(await handleWorkerEvent({ repo: 'acme/app', scope: 'acct:../x', token }, deps)).toEqual({
+      ok: false,
+      status: 400,
+    });
+    expect(await handleWorkerEvent({ repo: 'acme/app', scope: 'acct:a1', token }, withoutCipher)).toEqual({
+      ok: false,
+      status: 501,
+    });
   });
 
   it('aceita branch no evento e recusa repositório inválido', async () => {

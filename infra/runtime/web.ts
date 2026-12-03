@@ -7,6 +7,7 @@ import { authFromEnv, type AuthServer } from '../../mcp/auth/index.js';
 import {
   dynamoKeyValueStore,
   dynamoLockTable,
+  kmsTokenCipher,
   lambdaInvoker,
   readSecureParameters,
   requiredEnv,
@@ -24,6 +25,7 @@ const job = createLambdaJob({
   store,
   locks: dynamoLockTable(requiredEnv('STRUCTCRAFT_LOCKS_TABLE')),
   invoke: lambdaInvoker(requiredEnv('STRUCTCRAFT_WORKER_FUNCTION')),
+  cipher: kmsTokenCipher(requiredEnv('STRUCTCRAFT_KEY_ID')),
 });
 
 const publicUrl = process.env['STRUCTCRAFT_PUBLIC_URL'] ?? '';
