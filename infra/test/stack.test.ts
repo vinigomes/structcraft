@@ -170,6 +170,7 @@ describe('StructcraftOnlineStack', () => {
     expect(web).toContain(':parameter/structcraft/github-client-secret');
     expect(web).toContain(':parameter/structcraft/auth-key');
     expect(web).not.toContain('gitlab-client-secret');
+    expect(web).not.toContain('bitbucket-client-secret');
     // os segredos nunca vão para a configuração da Lambda
     const fns = JSON.stringify(t.findResources('AWS::Lambda::Function'));
     expect(fns).not.toContain('STRUCTCRAFT_GITHUB_CLIENT_SECRET');
@@ -193,6 +194,27 @@ describe('StructcraftOnlineStack', () => {
     expect(web).toContain(':parameter/structcraft/gitlab-client-secret');
     expect(JSON.stringify(t.findResources('AWS::Lambda::Function'))).not.toContain(
       'STRUCTCRAFT_GITLAB_CLIENT_SECRET',
+    );
+  });
+
+  it('com o consumidor do Bitbucket, passa a key e libera só mais o secret dele', () => {
+    const t = synth({
+      domainName: 'structcraft.dev',
+      hostedZoneId: 'Z123',
+      githubClientId: 'Iv1.teste',
+      bitbucketClientId: 'bb-teste',
+    });
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: Match.objectLike({ STRUCTCRAFT_BITBUCKET_CLIENT_ID: 'bb-teste' }) },
+    });
+    const web =
+      Object.values(t.findResources('AWS::IAM::Policy'))
+        .map((p) => JSON.stringify((p as { Properties: unknown }).Properties))
+        .find((p) => p.includes('WebServiceRole')) ?? '';
+    expect(web).toContain(':parameter/structcraft/bitbucket-client-secret');
+    expect(web).not.toContain('gitlab-client-secret');
+    expect(JSON.stringify(t.findResources('AWS::Lambda::Function'))).not.toContain(
+      'STRUCTCRAFT_BITBUCKET_CLIENT_SECRET',
     );
   });
 

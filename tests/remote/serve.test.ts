@@ -94,7 +94,8 @@ describe('parseRepo', () => {
     for (const bad of [
       '/etc/passwd',
       '../x/y',
-      'https://bitbucket.org/a/b',
+      'https://bitbucket.example.com/a/b',
+      'bitbucket.org/so-um',
       'https://gitlab.example.com/a/b',
       'a/b/c',
       '.git/x',

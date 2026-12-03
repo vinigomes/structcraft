@@ -20,9 +20,9 @@ export interface LockTable {
 export type InvokeWorker = (event: WorkerEvent) => Promise<void>;
 
 /**
- * O que a Lambda de análise recebe: o repositório, no formato de `repoSlug` ("dono/repo[@ref]" ou
- * "gitlab.com/grupo/projeto[@ref]"), e, para repositório privado, a conta dona do resultado e o
- * token da pessoa no GitHub ou no GitLab, cifrado para ela.
+ * O que a Lambda de análise recebe: o repositório, no formato de `repoSlug` ("dono/repo[@ref]",
+ * "gitlab.com/grupo/projeto[@ref]" ou "bitbucket.org/ws/repo[@ref]"), e, para repositório privado,
+ * a conta dona do resultado e o token da pessoa no site do repositório, cifrado para ela.
  */
 export interface WorkerEvent {
   repo: string;

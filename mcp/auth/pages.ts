@@ -33,25 +33,51 @@ function page(title: string, body: string, extraHead = '', wide = false): string
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>${extraHead}<style>${STYLE}</style></head><body><main${wide ? ' class="wide"' : ''}>${body}</main></body></html>`;
 }
 
+/** Outro site em que dá para entrar (GitLab, Bitbucket), quando o servidor aceita. */
+export interface LoginSite {
+  name: string;
+  url: string;
+}
+
+/** "o GitHub", "o GitHub ou o GitLab", "o GitHub, o GitLab ou o Bitbucket". */
+function siteList(names: string[], joiner: 'ou' | 'nem' | 'e'): string {
+  const items = names.map((n) => `o ${n}`);
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} ${joiner} ${items.at(-1) ?? ''}`;
+}
+
+/** "no GitHub", "no GitHub ou no GitLab", "no GitHub, no GitLab nem no Bitbucket". */
+function inSites(names: string[], joiner: 'ou' | 'nem'): string {
+  return siteList(names, joiner).replace(/\bo (?=[A-Z])/g, 'no ');
+}
+
+function siteButtons(verb: string, sites: LoginSite[]): string {
+  return sites
+    .map((s) => `<a class="button" href="${escapeHtml(s.url)}">${verb} com ${escapeHtml(s.name)}</a>`)
+    .join('\n');
+}
+
 export function consentPage(input: {
   clientName: string;
   redirectHost: string;
   continueUrl: string;
-  /** Entrar com o GitLab, quando o servidor aceita. */
-  gitlabUrl?: string;
+  /** Outros sites em que dá para entrar, quando o servidor aceita. */
+  others?: LoginSite[];
   denyUrl: string;
 }): string {
-  const sites = input.gitlabUrl ? 'no GitHub ou no GitLab' : 'no GitHub';
+  const others = input.others ?? [];
+  const names = ['GitHub', ...others.map((s) => s.name)];
+  const extra = others.map((s) => ` e dos repositórios que você acessa no ${escapeHtml(s.name)}`).join('');
   return page(
     'Conectar ao StructCraft',
     `<h1>Conectar ${escapeHtml(input.clientName)} ao StructCraft</h1>
 <p><strong>${escapeHtml(input.clientName)}</strong> pede acesso à sua conta do StructCraft. Depois de conectar, você volta para <strong>${escapeHtml(input.redirectHost)}</strong>.</p>
 <ul>
-<li>Ler a estrutura dos repositórios em que você instalar o app do StructCraft no GitHub${input.gitlabUrl ? ' e dos projetos que você acessa no GitLab' : ''}.</li>
-<li>Nada é alterado ${sites}, e o código não fica guardado: só o resultado da análise.</li>
+<li>Ler a estrutura dos repositórios em que você instalar o app do StructCraft no GitHub${extra}.</li>
+<li>Nada é alterado ${inSites(names, 'ou')}, e o código não fica guardado: só o resultado da análise.</li>
 </ul>
 <a class="button" href="${escapeHtml(input.continueUrl)}">Continuar com GitHub</a>
-${input.gitlabUrl ? `<a class="button" href="${escapeHtml(input.gitlabUrl)}">Continuar com GitLab</a>` : ''}
+${siteButtons('Continuar', others)}
 <a class="secondary" href="${escapeHtml(input.denyUrl)}">Cancelar</a>`,
   );
 }
@@ -60,17 +86,19 @@ export function errorPage(message: string): string {
   return page('StructCraft', `<h1>Não deu para conectar</h1><p>${escapeHtml(message)}</p>`);
 }
 
-/** Página da conta sem sessão: um botão para entrar com o GitHub (e outro com o GitLab, se houver). */
-export function accountLoginPage(enterUrl: string, gitlabUrl?: string): string {
+/** Página da conta sem sessão: um botão para entrar com o GitHub e um para cada outro site ligado. */
+export function accountLoginPage(enterUrl: string, others: LoginSite[] = []): string {
+  const names = ['GitHub', ...others.map((s) => s.name)];
+  const from = names.length > 1 ? `${siteList(names, 'e').replace(/\bo (?=[A-Z])/g, 'do ')} ` : '';
   return page(
     'Sua conta no StructCraft',
     `<h1>Sua conta no StructCraft</h1>
-<p>Entre para ver os repositórios ${gitlabUrl ? 'do GitHub e do GitLab ' : ''}que o StructCraft alcança e abrir a análise de cada um.</p>
+<p>Entre para ver os repositórios ${from}que o StructCraft alcança e abrir a análise de cada um.</p>
 <ul>
-<li>Nada é alterado ${gitlabUrl ? 'no GitHub nem no GitLab' : 'no GitHub'}, e o código não fica guardado: só o resultado da análise.</li>
+<li>Nada é alterado ${inSites(names, 'nem')}, e o código não fica guardado: só o resultado da análise.</li>
 </ul>
 <a class="button" href="${escapeHtml(enterUrl)}">Entrar com GitHub</a>
-${gitlabUrl ? `<a class="button" href="${escapeHtml(gitlabUrl)}">Entrar com GitLab</a>` : ''}`,
+${siteButtons('Entrar', others)}`,
   );
 }
 

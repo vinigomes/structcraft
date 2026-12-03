@@ -5,6 +5,7 @@ import { OAuthClientMetadataSchema } from '@modelcontextprotocol/sdk/shared/auth
 import {
   RemoteError,
   ACCOUNT_SCOPE_PREFIX,
+  BITBUCKET_HOST,
   GITLAB_HOST,
   type RepoAccess,
   type RepoRef,
@@ -21,7 +22,7 @@ import { consentPage, errorPage, PAGE_HEADERS } from './pages.js';
  * cifrado o token do GitHub e do GitLab de cada conta, que nunca sai do servidor.
  *
  * Fluxo: /authorize valida cliente, redirect, PKCE e resource → página de consentimento →
- * GitHub ou GitLab → /auth/callback/<site> → código de uso único para o cliente → /token.
+ * GitHub, GitLab ou Bitbucket → /auth/callback/<site> → código de uso único para o cliente → /token.
  */
 
 export const SCOPE = 'structcraft:read';
@@ -33,19 +34,27 @@ const DCR_TTL_MS = 180 * 24 * 60 * 60_000;
 const VIEW_TTL_MS = 15 * 60_000;
 /** Sessão da página da conta no navegador. */
 const SESSION_TTL_MS = 12 * 60 * 60_000;
-/** Renova o token do GitHub ou do GitLab um pouco antes de vencer. */
+/** Renova o token do site um pouco antes de vencer. */
 const PROVIDER_REFRESH_MARGIN_MS = 5 * 60_000;
 
 /** Sites de código em que a pessoa pode entrar. */
-export type Provider = 'github' | 'gitlab';
+export type Provider = 'github' | 'gitlab' | 'bitbucket';
 
-const PROVIDER_NAMES: Record<Provider, string> = { github: 'GitHub', gitlab: 'GitLab' };
+const PROVIDERS: readonly Provider[] = ['github', 'gitlab', 'bitbucket'];
+const isProvider = (value: string): value is Provider => (PROVIDERS as readonly string[]).includes(value);
 
-/** Chave que liga o usuário de um site a uma conta do StructCraft. */
-const userKey = (provider: Provider, id: number) =>
-  `${provider === 'github' ? 'ghuser' : 'gluser'}#${String(id)}`;
+export const PROVIDER_NAMES: Record<Provider, string> = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  bitbucket: 'Bitbucket',
+};
 
-const providerOf = (ref: Pick<RepoRef, 'host'>): Provider => (ref.host === GITLAB_HOST ? 'gitlab' : 'github');
+/** Prefixo da chave que liga o usuário de um site a uma conta do StructCraft. */
+const USER_KEY_PREFIX: Record<Provider, string> = { github: 'ghuser', gitlab: 'gluser', bitbucket: 'bbuser' };
+const userKey = (provider: Provider, id: number | string) => `${USER_KEY_PREFIX[provider]}#${String(id)}`;
+
+const providerOf = (ref: Pick<RepoRef, 'host'>): Provider =>
+  ref.host === GITLAB_HOST ? 'gitlab' : ref.host === BITBUCKET_HOST ? 'bitbucket' : 'github';
 const CIMD_CACHE_MS = 60 * 60_000;
 
 export interface AuthServerOptions {
@@ -58,6 +67,8 @@ export interface AuthServerOptions {
   github: GitOAuth;
   /** Login com GitLab (gitlab.com). Sem ele, só GitHub. */
   gitlab?: GitOAuth;
+  /** Login com Bitbucket Cloud (bitbucket.org). */
+  bitbucket?: GitOAuth;
   fetchClientDocument: DocumentFetcher;
   now?: () => number;
 }
@@ -111,7 +122,8 @@ interface IssuedToken {
 }
 
 interface ProviderLink {
-  userId: number;
+  /** Número no GitHub e no GitLab; uuid no Bitbucket. */
+  userId: number | string;
   login: string;
   access: string;
   accessExpiresAt?: number;
@@ -124,6 +136,7 @@ export interface Account {
   createdAt: number;
   github?: ProviderLink;
   gitlab?: ProviderLink;
+  bitbucket?: ProviderLink;
 }
 
 /** Quem está chamando o MCP, já autenticado. */
@@ -211,8 +224,12 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
   const clients: Partial<Record<Provider, GitOAuth>> = {
     github: options.github,
     ...(options.gitlab ? { gitlab: options.gitlab } : {}),
+    ...(options.bitbucket ? { bitbucket: options.bitbucket } : {}),
   };
-  const providers = (Object.keys(clients) as Provider[]).sort();
+  const providers = PROVIDERS.filter((p) => clients[p]);
+  /** Botões dos outros sites (além do GitHub), na ordem do plano. */
+  const otherSites = (url: (p: Provider) => string) =>
+    providers.filter((p) => p !== 'github').map((p) => ({ name: PROVIDER_NAMES[p], url: url(p) }));
   const oauth = (provider: Provider): GitOAuth => {
     const client = clients[provider];
     if (!client)
@@ -341,7 +358,7 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         clientName: pending.clientName,
         redirectHost: new URL(redirectUri).host,
         continueUrl: `${issuer}/auth/github/start?p=${pending.id}`,
-        ...(clients.gitlab ? { gitlabUrl: `${issuer}/auth/gitlab/start?p=${pending.id}` } : {}),
+        others: otherSites((p) => `${issuer}/auth/${p}/start?p=${pending.id}`),
         denyUrl: `${issuer}/auth/deny?p=${pending.id}`,
       }),
     );
@@ -477,7 +494,7 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
     for (const p of linked) logins[p] = account[p]?.login ?? '';
     return {
       accountId,
-      login: account.github?.login ?? account.gitlab?.login ?? '',
+      login: account.github?.login ?? account.gitlab?.login ?? account.bitbucket?.login ?? '',
       logins,
       connectable: providers.filter((p) => !linked.includes(p)),
       access,
@@ -744,7 +761,7 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
     try {
       refreshed = await client.refresh(await sealer.open(link.refresh, `${provider}-refresh:${accountId}`));
     } catch (error) {
-      // O refresh token é de uso único (GitHub e GitLab): se outra instância renovou no mesmo
+      // O refresh token pode ser de uso único (GitHub e GitLab): se outra instância renovou no mesmo
       // instante, a conta já tem o token novo.
       const latest = (await getJson<Account>(kv, `account#${accountId}`))?.[provider];
       if (
@@ -792,9 +809,11 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         '/revoke',
         '/auth/github/start',
         '/auth/gitlab/start',
+        '/auth/bitbucket/start',
         '/auth/deny',
         '/auth/callback/github',
         '/auth/callback/gitlab',
+        '/auth/callback/bitbucket',
         '/conta/entrar',
         '/conta/sair',
       ];
@@ -826,7 +845,7 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         else json(res, 405, { error: 'invalid_request' });
         return true;
       }
-      const start = /^\/auth\/(github|gitlab)\/start$/.exec(path);
+      const start = /^\/auth\/(github|gitlab|bitbucket)\/start$/.exec(path);
       if (method === 'GET' && start?.[1]) {
         await startProvider(res, start[1] as Provider, url.searchParams.get('p') ?? '');
         return true;
@@ -835,15 +854,14 @@ export function createAuthServer(options: AuthServerOptions): AuthServer {
         await deny(res, url.searchParams.get('p') ?? '');
         return true;
       }
-      const back = /^\/auth\/callback\/(github|gitlab)$/.exec(path);
+      const back = /^\/auth\/callback\/(github|gitlab|bitbucket)$/.exec(path);
       if (method === 'GET' && back?.[1]) {
         await providerCallback(req, res, back[1] as Provider, url.searchParams);
         return true;
       }
       if (method === 'GET' && path === '/conta/entrar') {
         const choice = url.searchParams.get('com') ?? 'github';
-        if (choice !== 'github' && choice !== 'gitlab')
-          return html(res, 404, errorPage('Site desconhecido.'));
+        if (!isProvider(choice)) return html(res, 404, errorPage('Site desconhecido.'));
         await startBrowserLogin(req, res, choice);
         return true;
       }

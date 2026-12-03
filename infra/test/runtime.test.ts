@@ -438,6 +438,12 @@ describe('handleWorkerEvent', () => {
     expect(seen).toEqual([{ owner: 'acme', repo: 'app', ref: 'feat/x' }]);
     expect((await handleWorkerEvent({ repo: 'gitlab.com/grupo/sub/app@main' }, deps)).ok).toBe(true);
     expect(seen[1]).toEqual({ owner: 'grupo/sub', repo: 'app', ref: 'main', host: 'gitlab.com' });
+    expect((await handleWorkerEvent({ repo: 'bitbucket.org/acme/api@dev' }, deps)).ok).toBe(true);
+    expect(seen[2]).toEqual({ owner: 'acme', repo: 'api', ref: 'dev', host: 'bitbucket.org' });
+    expect(await handleWorkerEvent({ repo: 'bitbucket.org/acme/api/extra' }, deps)).toEqual({
+      ok: false,
+      status: 400,
+    });
     expect(await handleWorkerEvent({ repo: '../etc' }, deps)).toEqual({ ok: false, status: 400 });
     expect(await handleWorkerEvent({ repo: 'evil.com/a/b' }, deps)).toEqual({ ok: false, status: 400 });
     expect(await handleWorkerEvent(null, deps)).toEqual({ ok: false, status: 400 });

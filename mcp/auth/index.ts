@@ -1,11 +1,18 @@
 import { fetchClientDocument } from './cimd.js';
 import { AesGcmSealer, deriveKeys } from './crypto.js';
 import { createGitHubOAuth } from './github.js';
+import { createBitbucketOAuth } from './bitbucket.js';
 import { createGitLabOAuth } from './gitlab.js';
 import { MemoryKeyValueStore, type KeyValueStore } from './kv.js';
 import { createAuthServer, type AuthServer } from './server.js';
 
-export { createAuthServer, type AccountContext, type AuthServer, type Provider } from './server.js';
+export {
+  createAuthServer,
+  PROVIDER_NAMES,
+  type AccountContext,
+  type AuthServer,
+  type Provider,
+} from './server.js';
 export { MemoryKeyValueStore, type KeyValueStore } from './kv.js';
 export {
   ACCOUNT_PAGE_HEADERS,
@@ -24,6 +31,9 @@ export {
  * - STRUCTCRAFT_GITLAB_CLIENT_ID / STRUCTCRAFT_GITLAB_CLIENT_SECRET: do aplicativo OAuth no
  *   gitlab.com (escopos read_user, read_api e read_repository; volta em <url>/auth/callback/gitlab).
  *   Opcionais: sem eles, só GitHub.
+ * - STRUCTCRAFT_BITBUCKET_CLIENT_ID / STRUCTCRAFT_BITBUCKET_CLIENT_SECRET: key e secret do
+ *   consumidor OAuth no Bitbucket Cloud (permissões Account: Read e Repositories: Read; callback
+ *   <url>/auth/callback/bitbucket). Opcionais.
  * - STRUCTCRAFT_AUTH_KEY: chave do serviço em base64 (32 bytes ou mais), para cifrar e assinar.
  */
 export function authFromEnv(
@@ -43,6 +53,10 @@ export function authFromEnv(
   const gitlabSecret = env['STRUCTCRAFT_GITLAB_CLIENT_SECRET'];
   if (gitlabId && !gitlabSecret)
     throw new Error('Login com GitLab precisa de STRUCTCRAFT_GITLAB_CLIENT_SECRET.');
+  const bitbucketId = env['STRUCTCRAFT_BITBUCKET_CLIENT_ID'];
+  const bitbucketSecret = env['STRUCTCRAFT_BITBUCKET_CLIENT_SECRET'];
+  if (bitbucketId && !bitbucketSecret)
+    throw new Error('Login com Bitbucket precisa de STRUCTCRAFT_BITBUCKET_CLIENT_SECRET.');
   const keys = deriveKeys(Buffer.from(key, 'base64'));
   return createAuthServer({
     issuer,
@@ -58,6 +72,9 @@ export function authFromEnv(
             redirectUri: `${issuer.replace(/\/$/, '')}/auth/callback/gitlab`,
           }),
         }
+      : {}),
+    ...(bitbucketId && bitbucketSecret
+      ? { bitbucket: createBitbucketOAuth({ clientId: bitbucketId, clientSecret: bitbucketSecret }) }
       : {}),
     fetchClientDocument,
   });
