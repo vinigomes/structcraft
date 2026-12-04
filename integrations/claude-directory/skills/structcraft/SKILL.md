@@ -5,22 +5,13 @@ description: "Analisa a estrutura e a arquitetura de um projeto TypeScript/JavaS
 
 # StructCraft: análise de estrutura
 
-O StructCraft lê o código do projeto **na máquina do usuário** e devolve JSON determinístico pelas tools `structcraft_*` do servidor MCP `structcraft`. Funciona em repositórios locais e privados; nada do código sai da máquina.
+O StructCraft lê o código do projeto **na máquina do usuário** e devolve JSON determinístico pelas tools `structcraft_*`. Funciona em repositórios locais e privados; nada do código sai da máquina.
 
-## Primeiro: o servidor MCP está instalado?
+## Primeiro: as tools estão disponíveis?
 
-Este plugin traz a skill e o comando, mas não o servidor. Veja se as tools `structcraft_*` (por exemplo `structcraft_scan`) estão disponíveis.
+Este plugin traz a skill e o comando. As tools `structcraft_*` (por exemplo `structcraft_scan`) vêm do plugin StructCraft completo, publicado no marketplace do próprio repositório do StructCraft.
 
-**Se não estiverem**, não tente analisar o código por conta própria. Explique ao usuário que falta instalar o servidor local, que precisa do Node 22 ou mais novo, e mostre o comando:
-
-```bash
-claude mcp add --scope user structcraft -- npx -y structcraft mcp
-```
-
-- Ele vale para todos os projetos e analisa a pasta em que o Claude Code foi aberto. Na primeira vez, o `npx` baixa o pacote `structcraft` do npm.
-- Depois de instalar, o usuário precisa reiniciar o Claude Code (ou recarregar em `/mcp`) para as tools aparecerem.
-- Rode o comando só se o usuário pedir; ele altera a configuração do Claude Code dele.
-- Quem preferir o plugin completo, com o servidor já incluso, instala pelo marketplace do repositório (`claude plugin marketplace add vinigomes/structcraft` e `claude plugin install structcraft@structcraft`) e desinstala este, para não ficar com a skill duplicada.
+**Se elas não estiverem disponíveis**, não tente analisar o código por conta própria. Diga ao usuário que a análise precisa do plugin StructCraft completo, que roda o StructCraft na máquina dele, e que ele o encontra no marketplace do repositório do StructCraft. Com ele instalado, este plugin pode ser removido, porque o completo já traz a mesma skill e o mesmo comando.
 
 **Se estiverem**, siga o fluxo abaixo.
 
@@ -37,5 +28,5 @@ Sem `path`, as tools analisam a pasta do projeto; passe `path` para outro repo o
 
 - Comece pelo que mais dói (ciclos e violações) e diga onde cortar, com arquivo e linha quando a tool devolver.
 - Cite os números que vieram das tools; não estime o que não foi medido.
-- Para o usuário explorar sozinho, sugira `npx structcraft ui .` (interface com matriz e mapa nivelado) ou a tool `structcraft_report`, que gera um HTML offline.
+- Para o usuário explorar sozinho, sugira a tool `structcraft_report`, que gera um HTML offline com a matriz e o mapa nivelado.
 - O StructCraft hoje entende TypeScript/JavaScript. Em outra linguagem, diga isso em vez de forçar a análise.
