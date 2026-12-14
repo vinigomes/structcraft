@@ -162,7 +162,12 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
           version: TOOL_VERSION,
           repoUrl: REPO_URL,
           ...(options.demoUrl ? { demoUrl: options.demoUrl } : {}),
-          ...(options.auth ? { accountUrl: '/conta' } : {}),
+          ...(options.auth
+            ? {
+                accountUrl: '/conta',
+                loginSites: options.auth.providers.map((provider) => SITE_NAMES[provider]),
+              }
+            : {}),
         }),
       );
     }
