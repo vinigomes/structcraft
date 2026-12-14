@@ -50,6 +50,9 @@ export interface OnlineStackProps extends StackProps {
   image?: (cmd: string[]) => DockerImageCode;
 }
 
+/** Memória do worker: o teto da Lambda em contas novas (contas antigas aceitam até 10240). */
+export const WORKER_MEMORY_MB = 3008;
+
 /** Raiz do repositório (contexto do `docker build`), a partir de infra/lib. */
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -149,9 +152,10 @@ export class StructcraftOnlineStack extends Stack {
 
     this.worker = new DockerImageFunction(this, 'Worker', {
       description: 'structcraft: analisa um repositório e grava o resultado',
-      code: image(['node', '--max-old-space-size=3072', 'dist/cli/worker.mjs']),
+      // 3008 MB é o teto de memória da Lambda em contas novas; a heap do Node fica abaixo dele.
+      code: image(['node', '--max-old-space-size=2560', 'dist/cli/worker.mjs']),
       architecture: Architecture.X86_64,
-      memorySize: 4096,
+      memorySize: WORKER_MEMORY_MB,
       ephemeralStorageSize: Size.gibibytes(2),
       timeout: WORKER_TIMEOUT,
       retryAttempts: 0,
