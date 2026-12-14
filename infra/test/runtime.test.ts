@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -295,7 +296,9 @@ describe('handleWorkerEvent', () => {
 
   const origin = join(work, 'origem', 'acme', 'app');
   mkdirSync(origin, { recursive: true });
-  cpSync(new URL('../../fixtures/minimal-cycle', import.meta.url).pathname, origin, { recursive: true });
+  cpSync(fileURLToPath(new URL('../../fixtures/minimal-cycle', import.meta.url)), origin, {
+    recursive: true,
+  });
   const git = (...args: string[]) =>
     execFileSync(
       'git',

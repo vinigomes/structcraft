@@ -13,6 +13,7 @@ import { AaaaRecord, ARecord, HostedZone, RecordTarget } from 'aws-cdk-lib/aws-r
 import { ApiGatewayv2DomainProperties } from 'aws-cdk-lib/aws-route53-targets';
 import { BlockPublicAccess, Bucket, BucketEncryption } from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
+import { fileURLToPath } from 'node:url';
 
 export interface OnlineStackProps extends StackProps {
   /** Domínio público (ex.: structcraft.dev). Sem ele, o serviço fica no endereço padrão do API Gateway. */
@@ -50,7 +51,7 @@ export interface OnlineStackProps extends StackProps {
 }
 
 /** Raiz do repositório (contexto do `docker build`), a partir de infra/lib. */
-const REPO_ROOT = new URL('../../', import.meta.url).pathname;
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 const defaultImage = (cmd: string[]) =>
   DockerImageCode.fromImageAsset(REPO_ROOT, {

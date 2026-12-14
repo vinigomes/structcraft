@@ -328,4 +328,33 @@ describe('DeployAccessStack', () => {
     );
     t.resourceCountIs('AWS::IAM::OIDCProvider', 0);
   });
+
+  it('com os IDs, aceita também o sub no formato com IDs do GitHub', () => {
+    const app = new App();
+    const t = Template.fromStack(
+      new DeployAccessStack(app, 'Access', {
+        env,
+        repository: 'vinigomes/structcraft',
+        environment: 'aws',
+        repositoryIds: { owner: '28329246', repository: '1475564137' },
+      }),
+    );
+    t.hasResourceProperties('AWS::IAM::Role', {
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Condition: {
+              StringEquals: {
+                'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+                'token.actions.githubusercontent.com:sub': [
+                  'repo:vinigomes/structcraft:environment:aws',
+                  'repo:vinigomes@28329246/structcraft@1475564137:environment:aws',
+                ],
+              },
+            },
+          }),
+        ],
+      },
+    });
+  });
 });
