@@ -15,7 +15,23 @@ export interface DeployAccessStackProps extends StackProps {
   environment: string;
   /** ARN de um provedor OIDC do GitHub que já exista na conta. Sem ele, um novo é criado. */
   existingProviderArn?: string;
+  /**
+   * IDs numéricos do dono e do repositório. O GitHub pode mandar o `sub` no formato com IDs
+   * (`repo:dono@<id>/nome@<id>:environment:<ambiente>`); com eles, esse formato também é aceito.
+   */
+  repositoryIds?: { owner: string; repository: string };
 }
+
+/** Valores de `sub` aceitos: o formato por nome e, com os IDs, o formato com IDs. */
+export const githubSubjects = (props: DeployAccessStackProps): string[] => {
+  const subjects = [`repo:${props.repository}:environment:${props.environment}`];
+  if (props.repositoryIds) {
+    const [owner, name] = props.repository.split('/');
+    const ids = props.repositoryIds;
+    subjects.push(`repo:${owner}@${ids.owner}/${name}@${ids.repository}:environment:${props.environment}`);
+  }
+  return subjects;
+};
 
 /**
  * Acesso de deploy pelo GitHub Actions sem chave guardada: OIDC do GitHub + um papel que só
@@ -26,6 +42,7 @@ export class DeployAccessStack extends Stack {
   constructor(scope: Construct, id: string, props: DeployAccessStackProps) {
     super(scope, id, props);
     const issuer = 'token.actions.githubusercontent.com';
+    const subjects = githubSubjects(props);
     const provider: IOidcProvider = props.existingProviderArn
       ? OidcProviderNative.fromOidcProviderArn(this, 'GithubOidc', props.existingProviderArn)
       : new OidcProviderNative(this, 'GithubOidc', {
@@ -40,7 +57,7 @@ export class DeployAccessStack extends Stack {
       assumedBy: new WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
           [`${issuer}:aud`]: 'sts.amazonaws.com',
-          [`${issuer}:sub`]: `repo:${props.repository}:environment:${props.environment}`,
+          [`${issuer}:sub`]: subjects.length === 1 ? subjects[0] : subjects,
         },
       }),
     });

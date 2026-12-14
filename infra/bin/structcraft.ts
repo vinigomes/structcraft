@@ -47,6 +47,8 @@ new DeployAccessStack(app, 'StructcraftDeployAccess', {
   description: 'Acesso de deploy do structcraft pelo GitHub Actions (OIDC)',
   repository: 'vinigomes/structcraft',
   environment: 'aws',
+  // IDs públicos do dono e do repositório, para o `sub` do OIDC no formato com IDs.
+  repositoryIds: { owner: '28329246', repository: '1475564137' },
   ...(existingProviderArn ? { existingProviderArn } : {}),
 });
 
