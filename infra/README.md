@@ -15,7 +15,7 @@ structcraft.dev ─▶ API Gateway (HTTP API, 20 pedidos/s) ─▶ Lambda web �
   Adapter. Só lê resultados. Se a análise não termina em 25 s, a tool do MCP responde
   "em andamento" e a próxima chamada encontra o resultado guardado.
 - **Lambda de análise** (`runtime/worker.ts`): clona em `/tmp`, varre, grava o resultado (sem
-  código-fonte) no S3, apaga o clone e solta a trava. Até 15 min, 4 GB, sem novas tentativas.
+  código-fonte) no S3, apaga o clone e solta a trava. Até 15 min, 3008 MB (o teto de contas novas), sem novas tentativas.
 - **S3** cifrado com a chave KMS do projeto: `public/` vence em 7 dias (a web considera vencido
   em 30 min), `errors/` em 1 dia. Sem acesso público, só HTTPS.
 - **DynamoDB** por pedido: uma trava por repositório, para duas Lambdas web não dispararem a
@@ -100,7 +100,7 @@ evento, o log ou o bucket.
 ## Custo
 
 Parado, perto de US$ 3,50 por mês (zona do Route 53, chave KMS e o domínio). Cada análise de
-3 min com 4 GB usa 720 GB-s; a cota gratuita da Lambda cobre perto de 550 por mês. O limite do
+3 min com 3008 MB usa perto de 530 GB-s; a cota gratuita da Lambda cobre perto de 750 por mês. O limite do
 orçamento padrão é US$ 20 (`-c monthlyBudgetUsd=<valor>`).
 
 As Lambdas são x86_64 para a imagem ser construída nos runners comuns do GitHub. ARM deve sair

@@ -73,13 +73,13 @@ describe('StructcraftOnlineStack', () => {
     });
   });
 
-  it('a Lambda de análise vai até 15 min, sem novas tentativas, e recebe os eventos pelo adaptador', () => {
+  it('a Lambda de análise vai até 15 min, sem novas tentativas, cabe no teto de memória de contas novas e recebe os eventos pelo adaptador', () => {
     const t = synth();
     t.hasResourceProperties('AWS::Lambda::Function', {
       Timeout: 900,
-      MemorySize: 4096,
+      MemorySize: 3008,
       EphemeralStorage: { Size: 2048 },
-      ImageConfig: { Command: Match.arrayWith(['dist/cli/worker.mjs']) },
+      ImageConfig: { Command: ['node', '--max-old-space-size=2560', 'dist/cli/worker.mjs'] },
       Environment: {
         Variables: Match.objectLike({ AWS_LWA_PASS_THROUGH_PATH: '/events', AWS_LWA_PORT: '8080' }),
       },
