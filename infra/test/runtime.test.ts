@@ -296,7 +296,9 @@ describe('handleWorkerEvent', () => {
 
   const origin = join(work, 'origem', 'acme', 'app');
   mkdirSync(origin, { recursive: true });
-  cpSync(fileURLToPath(new URL('../../fixtures/minimal-cycle', import.meta.url)), origin, { recursive: true });
+  cpSync(fileURLToPath(new URL('../../fixtures/minimal-cycle', import.meta.url)), origin, {
+    recursive: true,
+  });
   const git = (...args: string[]) =>
     execFileSync(
       'git',
