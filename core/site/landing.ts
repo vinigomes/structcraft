@@ -12,11 +12,68 @@ export interface LandingOptions {
   demoUrl?: string;
   /** Página da conta (só com login ligado). */
   accountUrl?: string;
+  /**
+   * Sites com login ligado, na ordem de exibição (ex.: `['GitHub', 'GitLab']`). Com pelo menos
+   * um e `accountUrl`, a página diz que o online também analisa repositórios privados.
+   */
+  loginSites?: readonly string[];
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const EXAMPLES = ['expressjs/express', 'tj/commander.js', 'sindresorhus/got'];
+
+/** "GitHub", "GitHub ou GitLab", "GitHub, GitLab ou Bitbucket". */
+function either(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} ou ${names[names.length - 1] ?? ''}`;
+}
+
+/** "GitHub", "GitHub e GitLab", "GitHub, GitLab e Bitbucket". */
+function both(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1] ?? ''}`;
+}
+
+/** Seção "Repositórios privados online": como entrar e o que fica guardado. */
+function privateBand(accountUrl: string, sites: readonly string[]): string {
+  const gitlabNote = sites.includes('GitLab')
+    ? '<li>No GitLab, o StructCraft lê os projetos que a sua conta já enxerga.</li>'
+    : '';
+  const githubNote = sites.includes('GitHub')
+    ? '<li>No GitHub, você escolhe quais repositórios o app StructCraft pode ler, em <b>Escolher os repositórios no GitHub</b>. Dá para mudar essa lista quando quiser.</li>'
+    : '';
+  return `<section class="band" id="privados">
+<div class="wrap">
+  <h2>Repositórios privados, online</h2>
+  <p class="lede" style="margin-bottom:0">Entre com o ${esc(either(sites))} e analise os seus repositórios privados sem instalar nada.</p>
+  <div class="cols">
+    <div>
+      <h3>Como entrar</h3>
+      <ol>
+        <li>Abra <a href="${esc(accountUrl)}">Minha conta</a> e clique em <b>Entrar com</b> o site onde está o código.</li>
+        <li>Autorize o StructCraft a ler o seu perfil e os seus repositórios. Ele só pede leitura.</li>
+        <li>Escolha um repositório na lista para abrir a análise.</li>
+      </ol>
+      ${sites.length > 1 ? `<p>Já entrou com um? Na mesma página, conecte ${sites.length === 2 ? 'o outro' : 'os outros'} para ver tudo numa lista só.</p>` : ''}
+    </div>
+    <div>
+      <h3>O que acontece com o código</h3>
+      <ul>
+        ${githubNote}
+        ${gitlabNote}
+        <li>O código é baixado só para a análise e não fica guardado.</li>
+        <li>O resultado (grafo e métricas, sem código) fica na sua conta, separado do de outras pessoas.</li>
+        <li>Prefere que o código nem saia da sua máquina? <a href="#local">Rode localmente</a>.</li>
+      </ul>
+      <p><a class="btn" href="${esc(accountUrl)}">Entrar e ver meus repositórios</a></p>
+    </div>
+  </div>
+</div>
+</section>
+`;
+}
 
 /** Matriz de dependências estilizada para o topo: o próprio objeto que a ferramenta desenha. */
 function heroMatrix(): string {
@@ -24,8 +81,24 @@ function heroMatrix(): string {
   const cell = 26;
   // linha depende da coluna; abaixo da diagonal = para cima (ciclo)
   const deps: [number, number, number][] = [
-    [0, 2, 4], [0, 3, 2], [0, 5, 1], [1, 3, 6], [1, 4, 3], [2, 4, 5], [2, 6, 2], [3, 5, 8], [3, 6, 1],
-    [4, 6, 3], [4, 7, 2], [5, 7, 4], [5, 8, 2], [6, 8, 5], [7, 8, 3], [6, 3, 2], [8, 6, 1], [5, 3, 1],
+    [0, 2, 4],
+    [0, 3, 2],
+    [0, 5, 1],
+    [1, 3, 6],
+    [1, 4, 3],
+    [2, 4, 5],
+    [2, 6, 2],
+    [3, 5, 8],
+    [3, 6, 1],
+    [4, 6, 3],
+    [4, 7, 2],
+    [5, 7, 4],
+    [5, 8, 2],
+    [6, 8, 5],
+    [7, 8, 3],
+    [6, 3, 2],
+    [8, 6, 1],
+    [5, 3, 1],
   ];
   const strata = ['#2f6a7d', '#3f8189', '#5f9787', '#86a379', '#a9a868', '#c9a45c'];
   const level = [5, 5, 4, 3, 3, 2, 2, 1, 0];
@@ -36,9 +109,21 @@ function heroMatrix(): string {
       return `<rect x="${40 + c * cell + 1}" y="${r * cell + 1}" width="${cell - 2}" height="${cell - 2}" fill="${fill}" rx="1"/><text x="${40 + c * cell + cell / 2}" y="${r * cell + cell / 2 + 4}" text-anchor="middle" font-size="11" fill="${up || w > 4 ? '#fff' : '#1f2b30'}">${w}</text>`;
     })
     .join('');
-  const diag = Array.from({ length: n }, (_, i) => `<rect x="${40 + i * cell + 7}" y="${i * cell + 7}" width="${cell - 14}" height="${cell - 14}" fill="#1f2b30"/>`).join('');
-  const gutter = Array.from({ length: n }, (_, i) => `<rect x="24" y="${i * cell + 1}" width="8" height="${cell - 2}" fill="${strata[level[i] ?? 0] ?? '#c9a45c'}" rx="1"/>`).join('');
-  const grid = Array.from({ length: n + 1 }, (_, i) => `<line x1="40" y1="${i * cell}" x2="${40 + n * cell}" y2="${i * cell}"/><line x1="${40 + i * cell}" y1="0" x2="${40 + i * cell}" y2="${n * cell}"/>`).join('');
+  const diag = Array.from(
+    { length: n },
+    (_, i) =>
+      `<rect x="${40 + i * cell + 7}" y="${i * cell + 7}" width="${cell - 14}" height="${cell - 14}" fill="#1f2b30"/>`,
+  ).join('');
+  const gutter = Array.from(
+    { length: n },
+    (_, i) =>
+      `<rect x="24" y="${i * cell + 1}" width="8" height="${cell - 2}" fill="${strata[level[i] ?? 0] ?? '#c9a45c'}" rx="1"/>`,
+  ).join('');
+  const grid = Array.from(
+    { length: n + 1 },
+    (_, i) =>
+      `<line x1="40" y1="${i * cell}" x2="${40 + n * cell}" y2="${i * cell}"/><line x1="${40 + i * cell}" y1="0" x2="${40 + i * cell}" y2="${n * cell}"/>`,
+  ).join('');
   const box = `<rect x="${40 + 3 * cell}" y="${3 * cell}" width="${4 * cell}" height="${4 * cell}" fill="none" stroke="#5d6b70" stroke-width="1.5"/>`;
   return `<svg class="hero-matrix" viewBox="0 0 ${40 + n * cell + 4} ${n * cell + 4}" role="img" aria-label="Exemplo de matriz de dependências com um ciclo destacado em vermelho"><g stroke="#e1e5df" stroke-width="1">${grid}</g>${gutter}${cells}${diag}${box}</svg>`;
 }
@@ -48,6 +133,8 @@ export function renderLanding(o: LandingOptions): string {
   const online = service !== '';
   const mcpUrl = online ? `${service}/mcp` : 'https://<seu-serviço>/mcp';
   const releases = `${o.repoUrl}/releases/latest`;
+  const sites = online && o.accountUrl ? (o.loginSites ?? []) : [];
+  const login = sites.length > 0 && o.accountUrl !== undefined;
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -55,7 +142,7 @@ export function renderLanding(o: LandingOptions): string {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>StructCraft — arquitetura do seu código, sem achismo</title>
-<meta name="description" content="Matriz de dependências, ciclos, camadas e simulação de refatoração para bases TypeScript e JavaScript. Online para repositórios públicos, local para privados, com servidor MCP para sua IA." />
+<meta name="description" content="Matriz de dependências, ciclos, camadas e simulação de refatoração para bases TypeScript e JavaScript. ${login ? `Online para repositórios públicos e privados (${esc(both(sites))}) ou local` : 'Online para repositórios públicos, local para privados'}, com servidor MCP para sua IA." />
 <link rel="icon" href="data:," />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -118,6 +205,7 @@ footer{padding:28px 0 40px;color:var(--graphite);font-size:15px;border-top:1px s
   <strong>StructCraft</strong>
   <span style="color:var(--graphite);font-size:15px">v${esc(o.version)}</span>
   <nav aria-label="Seções">
+    ${login ? '<a href="#privados">Repositórios privados</a>' : ''}
     <a href="#local">Rodar localmente</a>
     <a href="#mcp">Conectar à sua IA</a>
     ${o.demoUrl ? `<a href="${esc(o.demoUrl)}">Demonstração</a>` : ''}
@@ -139,7 +227,11 @@ footer{padding:28px 0 40px;color:var(--graphite);font-size:15px;border-top:1px s
     </form>
     <p class="examples">Experimente: ${EXAMPLES.map((e) => `<button type="button" data-repo="${e}">${e}</button>`).join(' ')}</p>
     <p class="err" id="err" role="alert"></p>
-    <p class="note">Online só para repositórios públicos. A primeira análise pode levar até um minuto (o servidor gratuito acorda e clona o repo).</p>`
+    ${
+      login
+        ? `<p class="note">Aqui vão repositórios públicos do GitHub. Para repositórios privados do ${esc(either(sites))}, <a href="${esc(o.accountUrl ?? '')}">entre na sua conta</a>. A primeira análise de um repositório pode levar até um minuto.</p>`
+        : '<p class="note">Online só para repositórios públicos. A primeira análise pode levar até um minuto (o servidor gratuito acorda e clona o repo).</p>'
+    }`
         : `<p><a class="btn" href="#local">Começar</a></p>`
     }
   </div>
@@ -150,10 +242,15 @@ footer{padding:28px 0 40px;color:var(--graphite);font-size:15px;border-top:1px s
 </section>
 </div>
 
-<section class="band raised" id="local">
+${login ? privateBand(o.accountUrl ?? '', sites) : ''}<section class="band raised" id="local">
 <div class="wrap">
-  <h2>Repositório privado? Rode na sua máquina</h2>
-  <p class="lede" style="margin-bottom:0">Localmente, o código nunca sai do seu computador. É o caminho para bases da empresa e repositórios privados. Requer Node.js 22 ou mais novo.</p>
+  ${
+    login
+      ? `<h2>Prefere não enviar o código? Rode na sua máquina</h2>
+  <p class="lede" style="margin-bottom:0">Localmente, o código nunca sai do seu computador. É o caminho para bases da empresa que não podem ir para serviços externos. Requer Node.js 22 ou mais novo.</p>`
+      : `<h2>Repositório privado? Rode na sua máquina</h2>
+  <p class="lede" style="margin-bottom:0">Localmente, o código nunca sai do seu computador. É o caminho para bases da empresa e repositórios privados. Requer Node.js 22 ou mais novo.</p>`
+  }
   <div class="cols">
     <div>
       <h3>Pelo terminal</h3>
@@ -182,7 +279,7 @@ npx structcraft check . --format github</pre>
   <p class="lede" style="margin-bottom:0">Com o servidor MCP, o Claude (ou outra IA compatível) roda as análises, investiga dependências e simula refatorações antes de propor mudanças.</p>
   <div class="cols">
     <div>
-      <h3>Repositórios privados: MCP local</h3>
+      <h3>${login ? 'No seu computador: MCP local' : 'Repositórios privados: MCP local'}</h3>
       <p>Gere a configuração com os caminhos da sua máquina:</p>
       <pre>npx structcraft mcp-config caminho/do/repo</pre>
       <ol>
@@ -193,12 +290,13 @@ npx structcraft check . --format github</pre>
       <p>O mesmo comando mostra a linha pronta para o Claude Code. No app desktop, use o botão <b>Usar no Claude</b>.</p>
     </div>
     <div>
-      <h3>Repositórios públicos: MCP online</h3>
+      <h3>${login ? 'Sem instalar: MCP online' : 'Repositórios públicos: MCP online'}</h3>
       ${
         online
           ? `<p>Adicione como conector personalizado no Claude (Personalizar → Conectores → Adicionar conector personalizado):</p>
       <pre id="mcp-url">${esc(mcpUrl)}</pre>
       <button type="button" class="btn ghost copy" data-copy="mcp-url">Copiar URL</button>
+      ${login ? `<p>Ao conectar, a sua IA pede para você entrar com o ${esc(either(sites))} e passa a enxergar os mesmos repositórios privados da sua conta.</p>` : ''}
       <p>Depois é só pedir, por exemplo: <i>"Use o StructCraft para achar os ciclos de expressjs/express e propor o corte mais barato."</i></p>`
           : `<p>Disponível quando o serviço online estiver publicado.</p>`
       }
