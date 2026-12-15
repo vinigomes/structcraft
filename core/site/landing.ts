@@ -3,6 +3,8 @@
  * no GitHub Pages) e a tela de "analisando". Uma fonte só, para as duas não divergirem.
  */
 
+import { faviconLinks } from './icons.js';
+
 export interface LandingOptions {
   /** URL do serviço online (`structcraft serve`). Vazio = sem análise online (só instruções). */
   serviceUrl: string;
@@ -17,6 +19,8 @@ export interface LandingOptions {
    * um e `accountUrl`, a página diz que o online também analisa repositórios privados.
    */
   loginSites?: readonly string[];
+  /** Onde ficam favicon.ico, favicon.svg e apple-touch-icon.png. Padrão `/`; `''` = relativo. */
+  assetBase?: string;
 }
 
 const esc = (s: string) =>
@@ -151,7 +155,7 @@ export function renderLanding(o: LandingOptions): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>StructCraft — arquitetura do seu código, sem achismo</title>
 <meta name="description" content="Matriz de dependências, ciclos, camadas e simulação de refatoração para bases TypeScript e JavaScript. ${login ? `Online para repositórios públicos e privados (${esc(both(sites))}) ou local` : 'Online para repositórios públicos, local para privados'}, com servidor MCP para sua IA." />
-<link rel="icon" href="data:," />
+${faviconLinks(o.assetBase)}
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -369,7 +373,7 @@ export function renderLoading(slug: string, viewPath: string, apiPath: string): 
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Analisando ${esc(slug)} — StructCraft</title>
-<link rel="icon" href="data:," />
+${faviconLinks()}
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#eceFea,#161c1f);--ink:light-dark(#1f2b30,#e8ece8);--graphite:light-dark(#5d6b70,#a7b3b5);--cinnabar:light-dark(#b3302a,#ef7a72);--select:light-dark(#30408f,#8c9cf0)}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:18px/1.5 'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif}

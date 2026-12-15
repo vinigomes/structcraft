@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Buffer } from 'node:buffer';
 
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { Command, Option } from 'commander';
@@ -22,6 +23,7 @@ import {
 } from '../core/remote/github.js';
 import { buildPayload, renderAppHtml } from '../core/report/html.js';
 import { redactUrl } from '../core/security/redact.js';
+import { iconFile, type IconFile } from '../core/site/icons.js';
 import { renderLanding, renderLoading } from '../core/site/landing.js';
 import { TOOL_VERSION } from '../core/version.js';
 import {
@@ -112,6 +114,9 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
     const path = url.pathname;
 
     if (path === '/health') return send(res, 200, 'text/plain; charset=utf-8', 'ok');
+
+    const icon = req.method === 'GET' || req.method === 'HEAD' ? iconFile(path) : undefined;
+    if (icon) return sendIcon(res, req.method === 'HEAD', icon);
 
     if (options.auth && (await options.auth.handle(req, res))) return;
 
@@ -394,6 +399,19 @@ function send(res: ServerResponse, status: number, type: string, body: string): 
     'referrer-policy': 'no-referrer',
   });
   res.end(body);
+  return true;
+}
+
+/** Ícone do site: muda pouco, então pode ficar um dia no cache do navegador. */
+function sendIcon(res: ServerResponse, headOnly: boolean, icon: IconFile): Sent {
+  const body = Buffer.from(icon.body, icon.encoding);
+  res.writeHead(200, {
+    'content-type': icon.type,
+    'content-length': String(body.length),
+    'cache-control': 'public, max-age=86400',
+    'x-content-type-options': 'nosniff',
+  });
+  res.end(headOnly ? undefined : body);
   return true;
 }
 

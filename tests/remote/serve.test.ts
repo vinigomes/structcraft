@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,6 +16,8 @@ import {
   withBranch,
 } from '../../core/remote/github.js';
 import { FIXTURES_DIR } from '../helpers/golden.js';
+
+const BRAND = join(import.meta.dirname, '..', '..', 'assets', 'brand');
 
 /** Repos git locais no lugar do GitHub: os testes não dependem de internet. */
 const work = mkdtempSync(join(tmpdir(), 'structcraft-serve-'));
@@ -139,6 +142,23 @@ describe('structcraft serve', () => {
     expect(home.status).toBe(200);
     expect(await home.text()).toContain('Repositório privado? Rode na sua máquina');
     expect((await fetch(`${running.url}health`)).status).toBe(200);
+  });
+
+  it('serve os ícones do site com o tipo certo', async () => {
+    const ico = await fetch(`${running.url}favicon.ico`);
+    expect(ico.status).toBe(200);
+    expect(ico.headers.get('content-type')).toBe('image/x-icon');
+    expect(Buffer.from(await ico.arrayBuffer()).equals(readFileSync(join(BRAND, 'favicon.ico')))).toBe(true);
+
+    const svg = await fetch(`${running.url}favicon.svg`);
+    expect(svg.headers.get('content-type')).toBe('image/svg+xml');
+    expect(await svg.text()).toContain('<svg');
+
+    const touch = await fetch(`${running.url}apple-touch-icon.png`);
+    expect(touch.headers.get('content-type')).toBe('image/png');
+    expect(
+      Buffer.from(await touch.arrayBuffer()).equals(readFileSync(join(BRAND, 'apple-touch-icon.png'))),
+    ).toBe(true);
   });
 
   it('analisa um repositório e depois serve a interface com o modelo', async () => {
