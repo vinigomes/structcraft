@@ -144,6 +144,14 @@ describe('structcraft serve', () => {
     expect((await fetch(`${running.url}health`)).status).toBe(200);
   });
 
+  it('serve a política de privacidade e a página inicial aponta para ela', async () => {
+    const privacy = await fetch(`${running.url}privacy`);
+    expect(privacy.status).toBe(200);
+    expect(privacy.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(await privacy.text()).toContain('<h1>Privacy Policy</h1>');
+    expect(await (await fetch(running.url)).text()).toContain('href="/privacy">Privacidade</a>');
+  });
+
   it('serve os ícones do site com o tipo certo', async () => {
     const ico = await fetch(`${running.url}favicon.ico`);
     expect(ico.status).toBe(200);
