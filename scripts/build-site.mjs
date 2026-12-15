@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { log } from 'node:console';
 import process from 'node:process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,7 +26,10 @@ writeFileSync(
     version,
     repoUrl: 'https://github.com/vinigomes/structcraft',
     demoUrl: 'demo.html',
+    assetBase: '',
   }),
 );
+for (const name of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png'])
+  copyFileSync(join(root, 'assets/brand', name), join(out, name));
 writeFileSync(join(out, '.nojekyll'), '');
 log(`site gerado em ${out}`);

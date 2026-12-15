@@ -1,5 +1,7 @@
 /** Páginas do login e da conta. Todo texto variável passa por `escapeHtml`. */
 
+import { faviconLinks } from '../../core/site/icons.js';
+
 export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -29,8 +31,10 @@ small{color:var(--muted);white-space:nowrap}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px}
 .top h1{margin:0}`;
 
+const FAVICON_LINKS = faviconLinks().replace(/\n/g, '');
+
 function page(title: string, body: string, extraHead = '', wide = false): string {
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>${extraHead}<style>${STYLE}</style></head><body><main${wide ? ' class="wide"' : ''}>${body}</main></body></html>`;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>${FAVICON_LINKS}${extraHead}<style>${STYLE}</style></head><body><main${wide ? ' class="wide"' : ''}>${body}</main></body></html>`;
 }
 
 /** Outro site em que dá para entrar (GitLab, Bitbucket), quando o servidor aceita. */
@@ -195,7 +199,7 @@ export const PAGE_HEADERS = {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'no-store',
   'content-security-policy':
-    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; form-action 'none'",
   'x-frame-options': 'DENY',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
@@ -205,5 +209,5 @@ export const PAGE_HEADERS = {
 export const ACCOUNT_PAGE_HEADERS = {
   ...PAGE_HEADERS,
   'content-security-policy':
-    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'",
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; form-action 'self'",
 } as const;
