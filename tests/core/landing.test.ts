@@ -27,7 +27,10 @@ describe('renderLanding', () => {
     expect(html).not.toContain('servidor gratuito');
     expect(html).toContain('id="privados"');
     expect(html).toContain('href="#privados"');
-    expect(html).toContain('Entre com o GitHub ou GitLab');
+    expect(html).toContain('Como analisar um repositório privado online');
+    expect(html).toContain('<b>Entrar com GitHub</b> ou <b>Entrar com GitLab</b>');
+    expect(html).toContain('No menu do topo, clique em');
+    expect(html).toContain('href="#privados">veja o passo a passo');
     expect(html).toContain('repositórios privados do GitHub ou GitLab');
     expect(html).toContain('Escolher os repositórios no GitHub');
     expect(html).toContain('O código é baixado só para a análise e não fica guardado.');
@@ -40,7 +43,9 @@ describe('renderLanding', () => {
       accountUrl: '/conta',
       loginSites: ['GitHub', 'GitLab', 'Bitbucket'],
     });
-    expect(html).toContain('Entre com o GitHub, GitLab ou Bitbucket');
+    expect(html).toContain(
+      '<b>Entrar com GitHub</b>, <b>Entrar com GitLab</b> ou <b>Entrar com Bitbucket</b>',
+    );
   });
 
   it('é determinística', () => {
