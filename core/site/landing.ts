@@ -36,38 +36,46 @@ function both(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1] ?? ''}`;
 }
 
-/** Seção "Repositórios privados online": como entrar e o que fica guardado. */
+/** "<b>Entrar com GitHub</b> ou <b>Entrar com GitLab</b>". */
+function enterButtons(sites: readonly string[]): string {
+  const b = sites.map((name) => `<b>Entrar com ${esc(name)}</b>`);
+  if (b.length <= 1) return b.join('');
+  return `${b.slice(0, -1).join(', ')} ou ${b[b.length - 1] ?? ''}`;
+}
+
+/** Seção "Repositórios privados online": passo a passo do login e o que fica guardado. */
 function privateBand(accountUrl: string, sites: readonly string[]): string {
   const gitlabNote = sites.includes('GitLab')
-    ? '<li>No GitLab, o StructCraft lê os projetos que a sua conta já enxerga.</li>'
+    ? ' No GitLab esse passo não existe: aparecem os projetos que a sua conta já enxerga.'
     : '';
-  const githubNote = sites.includes('GitHub')
-    ? '<li>No GitHub, você escolhe quais repositórios o app StructCraft pode ler, em <b>Escolher os repositórios no GitHub</b>. Dá para mudar essa lista quando quiser.</li>'
+  const githubStep = sites.includes('GitHub')
+    ? `<li>Só no GitHub: clique em <b>Escolher os repositórios no GitHub</b>, marque os repositórios privados que o StructCraft pode ler e confirme. Dá para mudar essa lista quando quiser.${gitlabNote}</li>`
     : '';
   return `<section class="band" id="privados">
 <div class="wrap">
-  <h2>Repositórios privados, online</h2>
-  <p class="lede" style="margin-bottom:0">Entre com o ${esc(either(sites))} e analise os seus repositórios privados sem instalar nada.</p>
+  <h2>Como analisar um repositório privado online</h2>
+  <p class="lede" style="margin-bottom:0">Entre com a sua conta do ${esc(either(sites))} e analise os seus repositórios privados sem instalar nada.</p>
   <div class="cols">
     <div>
-      <h3>Como entrar</h3>
+      <h3>Passo a passo</h3>
       <ol>
-        <li>Abra <a href="${esc(accountUrl)}">Minha conta</a> e clique em <b>Entrar com</b> o site onde está o código.</li>
-        <li>Autorize o StructCraft a ler o seu perfil e os seus repositórios. Ele só pede leitura.</li>
-        <li>Escolha um repositório na lista para abrir a análise.</li>
+        <li>No menu do topo, clique em <a href="${esc(accountUrl)}"><b>Minha conta</b></a>.</li>
+        <li>Clique em ${enterButtons(sites)}, conforme onde está o código.</li>
+        <li>Na página do ${esc(either(sites))}, autorize o StructCraft. Ele pede só leitura do seu perfil e dos seus repositórios.</li>
+        ${githubStep}
+        <li>De volta em <b>Minha conta</b>, clique no repositório para abrir a análise.</li>
       </ol>
-      ${sites.length > 1 ? `<p>Já entrou com um? Na mesma página, conecte ${sites.length === 2 ? 'o outro' : 'os outros'} para ver tudo numa lista só.</p>` : ''}
+      ${sites.length > 1 ? `<p>Tem código em mais de um lugar? Depois de entrar com um, ainda em Minha conta, clique em ${either(sites.map((n) => `<b>Conectar o ${esc(n)}</b>`))} para ver tudo numa lista só.</p>` : ''}
     </div>
     <div>
       <h3>O que acontece com o código</h3>
       <ul>
-        ${githubNote}
-        ${gitlabNote}
         <li>O código é baixado só para a análise e não fica guardado.</li>
         <li>O resultado (grafo e métricas, sem código) fica na sua conta, separado do de outras pessoas.</li>
+        <li>Para sair, use <b>Sair</b> em Minha conta.</li>
         <li>Prefere que o código nem saia da sua máquina? <a href="#local">Rode localmente</a>.</li>
       </ul>
-      <p><a class="btn" href="${esc(accountUrl)}">Entrar e ver meus repositórios</a></p>
+      <p><a class="btn" href="${esc(accountUrl)}">Ir para Minha conta</a></p>
     </div>
   </div>
 </div>
@@ -229,7 +237,7 @@ footer{padding:28px 0 40px;color:var(--graphite);font-size:15px;border-top:1px s
     <p class="err" id="err" role="alert"></p>
     ${
       login
-        ? `<p class="note">Aqui vão repositórios públicos do GitHub. Para repositórios privados do ${esc(either(sites))}, <a href="${esc(o.accountUrl ?? '')}">entre na sua conta</a>. A primeira análise de um repositório pode levar até um minuto.</p>`
+        ? `<p class="note">Aqui vão repositórios públicos do GitHub. Para repositórios privados do ${esc(either(sites))}, entre em <a href="${esc(o.accountUrl ?? '')}">Minha conta</a> (<a href="#privados">veja o passo a passo</a>). A primeira análise de um repositório pode levar até um minuto.</p>`
         : '<p class="note">Online só para repositórios públicos. A primeira análise pode levar até um minuto (o servidor gratuito acorda e clona o repo).</p>'
     }`
         : `<p><a class="btn" href="#local">Começar</a></p>`
