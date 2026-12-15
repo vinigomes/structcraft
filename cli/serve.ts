@@ -25,6 +25,7 @@ import { buildPayload, renderAppHtml } from '../core/report/html.js';
 import { redactUrl } from '../core/security/redact.js';
 import { iconFile, type IconFile } from '../core/site/icons.js';
 import { renderLanding, renderLoading } from '../core/site/landing.js';
+import { renderPrivacy } from '../core/site/privacy.js';
 import { TOOL_VERSION } from '../core/version.js';
 import {
   ACCOUNT_PAGE_HEADERS,
@@ -175,6 +176,10 @@ export async function startServe(options: ServeOptions): Promise<RunningServer> 
             : {}),
         }),
       );
+    }
+
+    if (path === '/privacy') {
+      return send(res, 200, 'text/html; charset=utf-8', renderPrivacy({ repoUrl: REPO_URL }));
     }
 
     if (path === '/go') {

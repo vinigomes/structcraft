@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'site');
 const { renderLanding } = await import(join(root, 'dist/core/site/landing.js'));
+const { renderPrivacy } = await import(join(root, 'dist/core/site/privacy.js'));
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 rmSync(out, { recursive: true, force: true });
@@ -27,7 +28,12 @@ writeFileSync(
     repoUrl: 'https://github.com/vinigomes/structcraft',
     demoUrl: 'demo.html',
     assetBase: '',
+    privacyUrl: 'privacy.html',
   }),
+);
+writeFileSync(
+  join(out, 'privacy.html'),
+  renderPrivacy({ repoUrl: 'https://github.com/vinigomes/structcraft', homeUrl: 'index.html', assetBase: '' }),
 );
 for (const name of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png'])
   copyFileSync(join(root, 'assets/brand', name), join(out, name));
